@@ -1,0 +1,12 @@
+[flake8]
+extend-exclude =
+    .venv,
+    data,
+    datasets_public,
+    docs
+
+# extend-exclude over exclude because
+# it preserves Flake8's default exclusions,
+# such as .git and __pycache__.
+# Mypy natively supports pyproject.toml, whereas Flake8 doesnt
+# so this extra config file is necessary.

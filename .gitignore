@@ -1,0 +1,58 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv/
+venv/
+.env
+
+# Testing and linting caches
+.pytest_cache/
+.mypy_cache/
+
+# Project attachments and evaluation tools
+*.zip
+moulinette
+moulinette-ubuntu
+moulinette-fedora
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+*~
+
+# Raw data
+data/raw/*
+!data/raw/.gitkeep
+
+# # Testing and linting caches
+# .ruff_cache/
+# .coverage
+# htmlcov/
+
+# # Datasets
+# data/datasets/*
+# !data/datasets/.gitkeep
+
+# # Generated BM25 indexes
+# data/processed/*
+# !data/processed/.gitkeep
+
+# # Generated results
+# data/output/*
+# !data/output/.gitkeep
+
+# # Model weights and caches
+# models/
+# .cache/
+# *.safetensors
+# *.pt
+# *.pth
+
+
