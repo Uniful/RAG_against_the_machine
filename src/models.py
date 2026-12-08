@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 # Source models
 
+
 class MinimalSource(BaseModel):
     """
     Location of a source within the indexed corpus.
@@ -20,6 +21,7 @@ class MinimalSource(BaseModel):
 
 
 # Input dataset models
+
 
 class UnansweredQuestion(BaseModel):
     """
@@ -34,15 +36,17 @@ class UnansweredQuestion(BaseModel):
     )
     question: str
 
+
 # inheritance of question_id and question from UnansweredQuestion
 class AnsweredQuestion(UnansweredQuestion):
     """
     A question with its ground-truth answer and sources.
-    model represents our ground-truth data, 
+    model represents our ground-truth data,
     which we will use to evaluate retrieval.
     """
     sources: list[MinimalSource]
     answer: str
+
 
 class RagDataset(BaseModel):
     """
@@ -58,6 +62,7 @@ class RagDataset(BaseModel):
     rag_questions: list[AnsweredQuestion | UnansweredQuestion]
 
 # Output models
+
 
 class MinimalSearchResults(BaseModel):
     """

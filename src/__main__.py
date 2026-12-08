@@ -1,12 +1,16 @@
-# import fire
+# main.py
 
-# from src.cli import CLI
+import fire
+from src.cli import CLI
 
-# if __name__ == "__main__":
-#     fire.Fire(CLI)
 
 def main() -> None:
-    print("RAG against the machine")
+    """
+    Entry point for the RAG application.
+    Fire examines our CLI class
+    and makes its public methods accessible from terminal.
+    """
+    fire.Fire(CLI)
 
 
 if __name__ == "__main__":
