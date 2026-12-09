@@ -184,15 +184,21 @@ def chunk_file(
     #          NotADirectoryError)
     # UnicodeError (UnicodeDecodeError, UnicodeEncodeError)
     try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):  # ?
+        text: str = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):  # if either of these occurs
         return []
+    # except (OSError, UnicodeDecodeError) as error:
+    #     print(f"Skipping {path}: {error}")  # replace with logging.warning()
+    #     return []
 
-    if not text.strip() or "\x00" in text:  # ?
+    # skip empty or whitespace-only or null-byte files
+    # "\x00" - simple indicator that file is probably unsuitable for indexing
+    if not text.strip() or "\x00" in text:  # '\0' in C, "\x00" in Python
         return []
+    # Convert the Path object into a POSIX-style string
     # project-relative paths e.g. Path("data/raw/file.txt")
-    file_path = path.as_posix()  # return str in POSIX format, with (/)
-    suffix = path.suffix.lower()
+    file_path: str = path.as_posix()  # return str in POSIX format, with (/)
+    suffix: str = path.suffix.lower()
 
     if suffix == ".py":
         return chunk_python(text, file_path, max_chunk_size)
