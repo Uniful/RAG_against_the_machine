@@ -21,6 +21,7 @@ package = false
 dev = [
     "flake8>=7.5.0",
     "mypy>=2.4.1",
+    "pytest>=9.2.0",
 ]
 
 [tool.mypy]
@@ -35,3 +36,7 @@ exclude = [
     "^datasets_public/",
     "^docs/",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["data", ".venv", ".git"]

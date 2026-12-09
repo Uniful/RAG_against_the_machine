@@ -1,59 +1,76 @@
 # CHUNKING:
 ---------
 
+| Feature | First version | Possible improvement |
+|---|---|---|
+| Python functions | AST boundaries | Already implemented |
+| Python classes | Whole class, then size splitting | Split large classes by methods |
+| Decorators | Preserved | Already implemented |
+| Markdown headings | ATX headings (`#`) | Support additional heading styles |
+| Markdown code fences | Basic detection | Full Markdown parsing |
+| Overlap | Up to 10% | Experiment with different values |
+| Oversized sections | Character-based splitting | Prefer line or paragraph boundaries |
+| Unreadable files | Silently skipped | Logging and ingestion statistics |
+
+
+
+
 - fixed size:
 
-Original: ABCDEFGHIJKLMNOPQRST
-Chunk size: 5
-ABCDE
-FGHIJ
-KLMNO
-PQRST
+Original: ABCDEFGHIJKLMNOPQRST  
+Chunk size: 5  
+ABCDE  
+FGHIJ  
+KLMNO  
+PQRST  
 
 
-- overlapping:
+- overlapping:  
 
-Original: ABCDEFGHIJKLMNOPQRST
-Chunk size: 5
-Overlap:    2
-Step:       3
-ABCDE
-   DEFGH
-      GHIJK
-         JKLMN
-            MNOPQ
-               PQRST
+Original: ABCDEFGHIJKLMNOPQRST  
+Chunk size: 5  
+Overlap:    2  
+Step:       3  
+ABCDE  
+   DEFGH  
+      GHIJK  
+         JKLMN  
+            MNOPQ  
+               PQRST  
 
 
-- Structure-based chunking:
+- Structure-based chunking:  
 
-meaningful chunks, difficult to implement
-need to preserve the original character positions 
-and ensure that no retrieved chunk exceeds 2,000 characters.
+meaningful chunks, difficult to implement  
+need to preserve the original character positions  
+and ensure that no retrieved chunk exceeds 2,000 characters.  
     
-    For Python: separate chunks for the imports and each function
-    tool Structure-based: ast = Abstract Syntax Tree
-    import math
+    For Python:  
+    separate chunks for the imports and each  function  
+    tool is Structure-based: ast = Abstract Syntax Tree 
+    
+    import math  
     def calculate_area(radius):    
         return math.pi * radius ** 2
     def calculate_perimeter(radius):    
         return 2 * math.pi * radius
 
-    For Markdown: create a separate chunk for each section.
-    tool Heading-based: re
-    # Installation
-    Installation instructions...
-    # Configuration
-    Configuration instructions...
-    # Troubleshooting
-    Common problems...
+    For Markdown:  
+    create a separate chunk for each section.  
+    tool is Heading-based: re  
+    # Installation  
+    Installation instructions...  
+    # Configuration  
+    Configuration instructions...  
+    # Troubleshooting  
+    Common problems...  
 
-    For Oversized chunks	
-    Overlapping chunking	String slicing
+    For Oversized chunks  
+    Overlapping chunking	String slicing  
 
 
-Converting line numbers into character positions.
-Dividing Markdown files according to their headings.
+Converting line numbers into character positions.  
+Dividing Markdown files according to their headings.  
 
 ### Character positions
 
@@ -351,4 +368,10 @@ chunk.text == original_text[
     chunk.last_character_index
 ]
 ```
-
+the most important invariant in our chunker is:
+```bash
+chunk.text == original_text[
+    chunk.first_character_index:chunk.last_character_index
+]
+```
+An invariant is a condition that must always remain true throughout an operation.  

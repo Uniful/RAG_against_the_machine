@@ -51,6 +51,10 @@ debug:
 	@echo "Running in debug mode..."
 	uv run python -m pdb -m src			# finish
 
+test:
+	@echo "Running tests..."
+	uv run python -m pytest -v
+
 clean:
 	@echo "Cleaning up cache..."
 

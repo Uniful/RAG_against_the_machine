@@ -33,10 +33,19 @@ indexer.py
     ├── Discover files using pathlib
     │
     ├── chunker.py
-    │       ├── chunk_python()
-    │       ├── chunk_markdown()
-    │       └── split_oversized()
-    │
+    │       ├── read_source_file()
+    │       ├── detect_file_type()
+    │       ├── chunk_python() ATS analysis
+    │       ├── chunk_markdown() Heading analysis
+    │       ├── chunk_others() Fixed-size with ovaerlap
+    │       ├── binary_files_skip No strategy for binaries  
+    │       ├── sturctural sections
+    │       └── split_oversized() ->list[Chunk]->indexer.py
+    │       max size of 2000 characters
+    │       correct relative file path
+    │       exact starting/ending char positions
+    │       text identical to corresponding part of 
+    │         the orig doc
     ├── models.py
     │       └── Chunk objects
     │

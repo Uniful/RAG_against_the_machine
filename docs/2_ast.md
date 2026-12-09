@@ -1,28 +1,28 @@
 # AST = Abstract Syntax Tree
 --------------------------
 
-built-in Python tool for analysing the structure of Python code
+built-in Python tool for analysing the structure of Python code  
 import ast
 
-reading somebody else's Python file we can immediately recognise
+Reading somebody else's Python file we can immediately recognise
 functions, classes, variables, loops and conditions.
 But when your program reads that file using f.read(), 
 it sees only a string.
 
 AST allows your program to recognise those structures too.
 It allows Python to analyse the structure 
-of Python source code without executing it.
-ast.parse()
-ast.walk()
-ast.FunctionDef
-ast.ClassDef
-lineno
-end_lineno
+of Python source code without executing it.  
+ast.parse()  
+ast.walk()  
+ast.FunctionDef  
+ast.ClassDef  
+lineno  
+end_lineno  
 
-experiment_ast.py
+experiment_ast.py  
 -----------------
-ast.parse(text)
-ast.dump(tree, indent=4)
+ast.parse(text)  
+ast.dump(tree, indent=4)  
 
 ```bash
 import ast
