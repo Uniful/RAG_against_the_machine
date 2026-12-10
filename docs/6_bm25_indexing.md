@@ -1,5 +1,33 @@
 # BM25 — Indexing and retrieval
 
+```bash
+data/raw/vllm-0.10.1/
+          │
+          ▼
+    Discover files
+          │
+          ▼
+    Filter useful files
+          │
+          ▼
+      chunk_file()
+          │
+          ▼
+      list[Chunk]
+          │
+          ▼
+       tokenize()
+          │
+          ▼
+    list[list[str]]
+          │
+          ▼
+!!! BM25S.index() !!! HERE!
+          │
+          ▼
+     Save to disk
+```
+
 ## 1. Why create an index?
 
 Indexing prepares a searchable knowledge base once, rather than reading all original files and recalculating statistics for every question. Retrieval uses that saved index to rank chunks.
@@ -156,9 +184,36 @@ Typical BM25S files (names depend on version):
 data/processed/bm25_index/
     vocab.index.json
     params.index.json
-    data.csc.index.npy
-    indices.csc.index.npy
-    indptr.csc.index.npy
+    data.csc.index.npy  # csc: compressed sparse column
+    indices.csc.index.npy  # .npy
+    indptr.csc.index.npy  # NumPy binary array storage format
+```
+
+check the total disk usage for your output data:  
+```bash
+du -sh data/processed/
+```
+-- output:
+45M	data/processed/  
+
+```bash
+uv run python
+import json
+from pathlib import Path
+path = Path("data/processed/chunks.json")
+chunks = json.loads(path.read_text(encoding="utf-8"))
+print(len(chunks))
+print(chunks[0])
+print(json.dumps(chunks[0], indent=4))
+```
+
+```bash
+from src.models import Chunk
+chunk = Chunk.model_validate(chunks[0])
+print(chunk.file_path)
+print(chunk.first_character_index)
+print(chunk.last_character_index)
+print(chunk.text)
 ```
 
 | File | Purpose |

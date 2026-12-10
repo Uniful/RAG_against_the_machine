@@ -2,23 +2,30 @@
 
 """Command-line interface for the RAG application."""
 
+from pathlib import Path
+from src.indexer import build_index
+
 
 class CLI:
     """Index, search, answer and evaluate the vLLM corpus."""
 
-    def index(self, max_chunk_size: int = 2000) -> None:
+    def index(
+        self,
+        max_chunk_size: int = 2000,
+        corpus_dir: str = "data/raw/vllm-0.10.1",
+        output_dir: str = "data/processed",
+    ) -> None:
         """Build and persist the corpus index."""
-        if not 1 <= max_chunk_size <= 2000:
-            print("Error: chunk size must be between 1 and 2000.")
-            return
-        # if not query.strip():
-        #     print("Error: query must not be empty.")
-        #     return
-        # if k <= 0:
-        #     print("Error: k must be greater than zero.")
-        #     return
-        print("Indexing corpus")
-        print(f"Maximum chunk size: {max_chunk_size}")
+        try:
+            build_index(
+                max_chunk_size=max_chunk_size,
+                corpus_dir=Path(corpus_dir),
+                output_dir=Path(output_dir),
+            )
+        # from None suppresses the original exception traceback
+        except (OSError, ValueError) as error:
+            print(f"Indexing error: {error}")
+            raise SystemExit(1) from None  # ends with unsuccesfull exit status
 
     def search(self, query: str, k: int = 5) -> None:
         """Retrieve the top-k sources for a single question."""
