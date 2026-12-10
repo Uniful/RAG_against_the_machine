@@ -174,6 +174,17 @@ for chunk, score in zip(results[0], scores[0]):
     print(chunk, score)
 ```
 
+imagine bm25s returns:
+```bash
+results = [[42, 17, 103]]  # id of chunks
+scores = [[8.52, 6.31, 4.12]]  # scores of those chunks
+```
+chunks are already ranked by relevance  
+we can access the IDs using: results[0]  
+or retrieve the corresponding objects: self.chunks[42]  
+or using a list comprehension:  
+return [self.chunks[int(chunk_id)] for chunk_id in results[0]]  
+
 The first dimension represents the question; the second represents its retrieved results. The example uses the default tokenizer for learning; our proposed project tokenizer preserves complete identifiers and their components.
 
 ## 8. Saved index files and sparse matrices
