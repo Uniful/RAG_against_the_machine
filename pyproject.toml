@@ -39,4 +39,5 @@ exclude = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--basetemp=.pytest_tmp"
 norecursedirs = ["data", ".venv", ".git"]

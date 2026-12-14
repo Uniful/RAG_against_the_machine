@@ -8,8 +8,7 @@ MODEL_ID := Qwen/Qwen3-0.6B
 
 install:
 	@echo "Installing dependencies..."
-	uv sync
-# 	uv sync --locked
+	uv sync --locked
 # --locked: install the dependencies exactly as
 # specified in uv.lock, without changing the lockfile
 
@@ -54,11 +53,36 @@ debug:
 test:
 	@echo "Running tests..."
 	uv run python -m pytest -v
+# --basetemp argument specifies the base dir for temp test files
+# pytest clears that directory at the beginning of each test run
+# e.g. 4_2_rag/.pytest_tmp/test_negative_k0
+# configurated in project.toml file
 
 clean:
-	@echo "Cleaning up cache..."
+	@echo "Removing temporary files and caches..."
+	find src tests -type d -name "__pycache__" -prune -exec rm -rf {} +
+	rm -rf .mypy_cache
+	rm -rf .pytest_cache
+	rm -rf .pytest_tmp
+# src tests | Directories in which to search
+# -type d | Search for directories only
+# -name "__pycache__" | Match this directory name
+# -prune | Do not descend into matching directories
+# -exec | Execute a command on the results
+# rm -rf | Remove directories recursively, without confirmation
+# {} | Represents the found paths
+# + | Pass multiple found paths to a single command invocation when possible
 
 fclean: clean
+	@echo "Removing generated data and virtual environment..."
+	rm -rf data/processed/bm25_index
+	rm -f data/processed/chunks.json
+	rm -rf data/output/search_results
+	rm -rf data/output/search_results_and_answer
+	rm -rf .venv
+
+re: fclean
+	$(MAKE) install
 
 lint:
 	@echo "Running flake8..."
@@ -70,6 +94,10 @@ lint:
 # whenever you run mypy, not just through Makefile
 
 lint-strict:
+	@echo "Running flake8..."
+	uv run flake8 .
+	@echo "Running mypy --strict..." 
+	uv run mypy . --strict
 
-.PHONY: install run debug clean fclean lint lint-strict download-vllm download-model
-
+.PHONY: install run debug test clean fclean re \
+	lint lint-strict download-vllm download-model download-data
