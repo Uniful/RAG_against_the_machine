@@ -134,7 +134,7 @@ def save_index(
 
     # k1 - controls how much repeated words influence the score
     # b - controls how much document length influences the score
-    retriever = bm25s.BM25(
+    bm25_index = bm25s.BM25(
         method="lucene",
         k1=1.5,
         b=0.75,
@@ -144,14 +144,14 @@ def save_index(
     # -> Calculate doc frequencies -> Calculate IDF ->
     # -> Calculate BM25 contributions ->
     # -> Build sparse index
-    retriever.index(tokenized_chunks)
+    bm25_index.index(tokenized_chunks)
 
     # parents=True	Create missing parent directories
     # exist_ok=True	Dont raise error if the directory exists
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # convert Path object to str so compatible with library interface
-    retriever.save(str(output_dir / "bm25_index"))
+    bm25_index.save(str(output_dir / "bm25_index"))
 
     # model_dump() converts Pydantic object to a Python dict
     chunks_data: list[dict[str, Any]] = [

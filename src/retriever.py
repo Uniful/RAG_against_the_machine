@@ -8,8 +8,13 @@ from typing import Any
 
 import bm25s
 
-from src.models import Chunk
 from src.tokenizer import tokenize
+from src.models import (
+    Chunk,
+    MinimalSource,
+    MinimalSearchResults,
+    UnansweredQuestion,
+)
 
 
 class Retriever:
@@ -49,13 +54,50 @@ class Retriever:
         query_tokens: list[str] = tokenize(query)
         if not query_tokens:
             raise ValueError("Question contains no searchable tokens")
+        # index.retrieve return tuple containing two NumPy arrays
+        # is tuple (results, scores)
+        # BM25S uses NumPy arrays
         results, scores = self.index.retrieve(
             [query_tokens],
             k=k
         )
+        # for one question only one list: results[0]
         # e.g. results = [[42, 17, 103]]  id of chunks
         #      scores = [[8.52, 6.31, 4.12]]  scores of chunks
-        return [
-            self.chunks[int(chunk_id)]
-            for chunk_id in results[0]
+        
+        # self.chunks contains all chunks from our indexed vLLM corpus.
+        # make a list of Chunk(s) only with the ids in results[0]
+        # retrieve and return Chunks according to its chunk_id
+        relevant_chunks: list[Chunk] = []
+        for chunk_id in results[0]:
+            chunk: Chunk = self.chunks[int(chunk_id)]
+            relevant_chunks.append(chunk)
+        return relevant_chunks
+        # return [
+        #     self.chunks[int(chunk_id)]  # converting numpy.int32 to int
+        #     for chunk_id in results[0]
+        # ]
+
+    def retrieve_question(
+        self,
+        question: UnansweredQuestion,
+        k: int,
+    ) -> MinimalSearchResults:
+        """Retrieve relevant sources for a question."""
+        chunks = self.search(question.question, k)
+        # convert CHunk into MinimalSource, exclude text attribute
+        # list of inherited parts MinimalSource from list[Chunk]:
+        sources: list[MinimalSource] = [
+            MinimalSource(
+                file_path=chunk.file_path,
+                first_character_index=chunk.first_character_index,
+                last_character_index=chunk.last_character_index,
+            )
+            for chunk in chunks
         ]
+
+        return MinimalSearchResults(
+            question_id=question.question_id,
+            question=question.question,
+            retrieved_sources=sources,
+        )

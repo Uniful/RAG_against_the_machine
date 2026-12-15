@@ -2,7 +2,7 @@
 
 """Pydantic data models for the RAG pipeline."""
 
-# uuid — generating unique question identifiers
+# uuid — generating Universally unique question identifiers
 import uuid
 from pydantic import BaseModel, Field
 
@@ -106,6 +106,10 @@ class StudentSearchResultsAndAnswer(BaseModel):
 
 
 class Chunk(MinimalSource):
-    """A text fragment extracted from a source file."""
+    """
+    A text fragment extracted from a source file.
+    implicit id: Positions in the lists serve as IDs.
+    explicit id: id as an attribute of the object.
+    """
 
     text: str

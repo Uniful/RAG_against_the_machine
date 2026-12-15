@@ -79,6 +79,7 @@ fclean: clean
 	rm -f data/processed/chunks.json
 	rm -rf data/output/search_results
 	rm -rf data/output/search_results_and_answer
+	rm -f data/output/search.json
 	rm -rf .venv
 
 re: fclean

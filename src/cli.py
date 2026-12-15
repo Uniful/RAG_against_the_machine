@@ -2,9 +2,20 @@
 
 """Command-line interface for the RAG application."""
 
+import sys
 from pathlib import Path
-from src.indexer import build_index
+from tqdm import tqdm
 
+from src.indexer import build_index
+from src.models import (
+    Chunk,
+    MinimalSource,
+    MinimalSearchResults,
+    StudentSearchResults,
+    UnansweredQuestion,
+    RagDataset,
+)
+from src.retriever import Retriever
 
 class CLI:
     """Index, search, answer and evaluate the vLLM corpus."""
@@ -27,21 +38,101 @@ class CLI:
             print(f"Indexing error: {error}")
             raise SystemExit(1) from None  # ends with unsuccesfull exit status
 
-    def search(self, query: str, k: int = 5) -> None:
-        """Retrieve the top-k sources for a single question."""
-        print(f"Query: {query}")
-        print(f"Number of results: {k}")
+    def search(
+        self,
+        query: str,
+        k: int = 5,
+        index_dir: str = "data/processed",
+        output_path: str = "data/output/search.json",
+    ) -> None:
+        """Retrieve the top-k relevant sources for 1 question."""
+        try:
+            retriever = Retriever(Path(index_dir))
+            question = UnansweredQuestion(question=query)  # id generation
+            # result for 1 question:
+            result = retriever.retrieve_question(question, k)
+            # complete search output, for one or more questions:
+            output = StudentSearchResults(
+                search_results=[result],
+                k=k,
+            )
+            # convert json and save as json str (model_dump => dict):
+            json_output: str = output.model_dump_json(indent=4)
+
+            path: Path = Path(output_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json_output, encoding="utf-8")
+
+            print(json_output)
+            for chunk in chunks:
+                print(f"{chunk.file_path} [{chunk.first_character_index}:"
+                      f"{chunk.last_character_index}]")
+
+        except (OSError, ValueError, TypeError) as error:
+            print(f"Search error: {error}", file=sys.stderr)
+            raise SystemExit(1) from None  # equivalent sys.exit(1)
+            # uv run python -m src search "LoRA adapter" --k 0
+            # Search error: Invalid number of requested chunks
+            # echo $? -> 1  env variable showing exit status
 
     def search_dataset(
         self,
         dataset_path: str,
         save_directory: str,
         k: int = 5,
+        index_dir: str = "data/processed",
     ) -> None:
-        """Retrieve sources for all questions in a dataset."""
-        print(f"Dataset: {dataset_path}")
-        print(f"Output directory: {save_directory}")
-        print(f"Number of results: {k}")
+        """
+        Retrieve relevant sources for all questions in a dataset.
+        uv run python -m src search_dataset \
+            --dataset_path data/datasets/UnansweredQuestions/dataset_docs_public.json \
+            --k 5 \
+            --save_directory data/output/search_results/UnansweredQuestions
+        """
+        try:
+            path = Path(dataset_path)
+            dataset = RagDataset.model_validate_json(
+                path.read_text(encoding="utf-8")
+            )
+            if not dataset.rag_questions:
+                raise ValueError("Dataset contains no questions")
+
+            # bm25_index, chunks
+            retriever = Retriever(Path(index_dir))
+
+            search_results: list[MinimalSearchResults] = []
+
+            # just top-k chunks from retriever for each question:
+            for question in tqdm(
+                dataset.rag_questions,
+                desc="Searching dataset",
+                unit="question",
+            ):
+                result = retriever.retrieve_question(question, k)
+                search_results.append(result)
+
+            output = StudentSearchResults(
+                search_results=search_results,
+                k=k,
+            )
+
+            # "data/output/search_results/UnansweredQuestions"
+            directory = Path(save_directory)
+            directory.mkdir(parents=True, exist_ok=True)
+            # directory + dataset_docs_public.json (a file name from
+            # "data/datasets/UnansweredQuestions/dataset_docs_public.json")
+            output_path = directory / path.name
+
+            output_path.write_text(
+                output.model_dump_json(indent=4),
+                encoding="utf-8",
+            )
+            # ls -lh data/output/search_results/UnansweredQuestions/
+            print(f"Saved student_search_results to {output_path}")
+
+        except (OSError, ValueError, TypeError) as error:
+            print(f"Search dataset error: {error}", file=sys.stderr)
+            sys.exit(1)
 
     def answer(self, query: str, k: int = 5) -> None:
         """Generate an answer using retrieved sources."""
