@@ -121,7 +121,8 @@ def save_index(
     # not using bm25s.tokenize(), used own tokenize() function
     # # "load_model" -> ["load_model", "load", "model"]
     tokenized_chunks: list[list[str]] = [
-        tokenize(chunk.text)  # text attribute of Chunk object
+        # tokenize filename and text attribute of Chunk object
+        tokenize(Path(chunk.file_path).stem + " " + chunk.text)
         for chunk in tqdm(
             chunks,
             desc="Tokenizing chunks",

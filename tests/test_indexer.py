@@ -128,13 +128,14 @@ def test_save_empty_index(tmp_path: Path) -> None:
 
 def test_save_index_without_tokens(tmp_path: Path) -> None:
     chunk = Chunk(
-        file_path="example.txt",
+        file_path="!!!.txt",
         first_character_index=0,
         last_character_index=3,
         text="!!!",
     )
+
     with pytest.raises(ValueError, match="No searchable tokens"):
-        save_index([chunk], tmp_path / "processed")
+        save_index([chunk], tmp_path)
 
 
 def test_build_index(corpus: Path, tmp_path: Path) -> None:

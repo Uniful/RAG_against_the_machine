@@ -58,6 +58,9 @@ test:
 # e.g. 4_2_rag/.pytest_tmp/test_negative_k0
 # configurated in project.toml file
 
+test-retrieval:
+	bash scripts/test_retrieval.sh
+
 clean:
 	@echo "Removing temporary files and caches..."
 	find src tests -type d -name "__pycache__" -prune -exec rm -rf {} +
@@ -100,5 +103,5 @@ lint-strict:
 	@echo "Running mypy --strict..." 
 	uv run mypy . --strict
 
-.PHONY: install run debug test clean fclean re \
+.PHONY: install run debug test test-retrieval clean fclean re \
 	lint lint-strict download-vllm download-model download-data

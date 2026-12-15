@@ -8,14 +8,14 @@ from tqdm import tqdm
 
 from src.indexer import build_index
 from src.models import (
-    Chunk,
-    MinimalSource,
     MinimalSearchResults,
     StudentSearchResults,
     UnansweredQuestion,
     RagDataset,
 )
 from src.retriever import Retriever
+from src.evaluator import eval_dataset, analyze_failures
+
 
 class CLI:
     """Index, search, answer and evaluate the vLLM corpus."""
@@ -63,10 +63,13 @@ class CLI:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json_output, encoding="utf-8")
 
-            print(json_output)
-            for chunk in chunks:
-                print(f"{chunk.file_path} [{chunk.first_character_index}:"
-                      f"{chunk.last_character_index}]")
+            # print(json_output)
+            for source in result.retrieved_sources:
+                print(
+                    f"{source.file_path} "
+                    f"[{source.first_character_index}:"
+                    f"{source.last_character_index}]"
+                )
 
         except (OSError, ValueError, TypeError) as error:
             print(f"Search error: {error}", file=sys.stderr)
@@ -85,7 +88,7 @@ class CLI:
         """
         Retrieve relevant sources for all questions in a dataset.
         uv run python -m src search_dataset \
-            --dataset_path data/datasets/UnansweredQuestions/dataset_docs_public.json \
+            --dataset_path data/data7s/Unanswered?s/dataset_docs_public.json \
             --k 5 \
             --save_directory data/output/search_results/UnansweredQuestions
         """
@@ -152,7 +155,47 @@ class CLI:
         self,
         student_search_results_path: str,
         dataset_path: str,
+        verbose: bool = False,
     ) -> None:
-        """Evaluate retrieval results against ground truth."""
-        print(f"Search results: {student_search_results_path}")
-        print(f"Ground truth dataset: {dataset_path}")
+        """
+        Evaluate retrieval results against a ground-truth dataset.
+
+        code:
+        uv run python -m src evaluate \
+        --student_search_results_path \
+        data/output/search_results/Unanswered?s/dataset_code_public.json \
+        --dataset_path \
+        data/datasets/AnsweredQuestions/dataset_code_public.json
+
+        docs:
+        uv run python -m src evaluate \
+        --student_search_results_path \
+        data/output/search_results/Unanswered?s/dataset_docs_public.json \
+        --dataset_path \
+        data/datasets/AnsweredQuestions/dataset_docs_public.json
+        """
+        try:
+            student_results = StudentSearchResults.model_validate_json(
+                Path(student_search_results_path).read_text(
+                    encoding="utf-8"
+                )
+            )
+
+            dataset = RagDataset.model_validate_json(
+                Path(dataset_path).read_text(encoding="utf-8")
+            )
+
+            metrics: dict[int, float] = eval_dataset(student_results, dataset)
+
+            print("Evaluation Results")
+            print("=" * 40)
+
+            for k, recall in metrics.items():
+                print(f"Recall@{k}: {recall:.3f} ({recall:.1%})")
+
+            if verbose:
+                analyze_failures(student_results, dataset)
+
+        except (OSError, ValueError, TypeError) as error:
+            print(f"Evaluation error: {error}", file=sys.stderr)
+            sys.exit(1)

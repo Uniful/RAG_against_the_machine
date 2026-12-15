@@ -64,7 +64,7 @@ class Retriever:
         # for one question only one list: results[0]
         # e.g. results = [[42, 17, 103]]  id of chunks
         #      scores = [[8.52, 6.31, 4.12]]  scores of chunks
-        
+
         # self.chunks contains all chunks from our indexed vLLM corpus.
         # make a list of Chunk(s) only with the ids in results[0]
         # retrieve and return Chunks according to its chunk_id

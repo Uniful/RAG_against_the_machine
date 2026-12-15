@@ -21,6 +21,18 @@ Identifier expansion increases document token count ->
 """
 
 import re
+import Stemmer
+
+STEMMER = Stemmer.Stemmer("english")
+
+STOPWORDS = {
+    "a", "an", "the", "is", "are", "was", "were",
+    "be", "been", "being", "of", "to", "in", "on",
+    "at", "by", "for", "with", "and", "or",
+    "what", "which", "how", "where", "when",
+    "does", "do", "did", "it", "its", "this",
+    "that", "these", "those", "you", "your",
+}
 
 
 def tokenize(text: str) -> list[str]:
@@ -63,4 +75,17 @@ def tokenize(text: str) -> list[str]:
                 tokens.append(part)
         # not removing all duplicates using set()
         # cos bm25 is sensitive to term frequency
-    return tokens
+    filtered_tokens = [
+        token for token in tokens
+        if token not in STOPWORDS
+    ]
+
+    stemmed_tokens: list[str] = []
+
+    for token in filtered_tokens:
+        if token.isalpha():
+            stem = STEMMER.stemWord(token)
+            if stem != token:
+                stemmed_tokens.append(stem)
+
+    return filtered_tokens + stemmed_tokens

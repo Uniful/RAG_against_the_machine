@@ -35,7 +35,8 @@ def test_camel_case() -> None:
 
 def test_pascal_case() -> None:
     assert tokenize("CacheManager") == [
-        "cachemanager", "cache", "manager"
+        "cachemanager", "cache", "manager",
+        "cachemanag", "cach", "manag",
     ]
 
 
@@ -47,19 +48,21 @@ def test_acronym() -> None:
 
 def test_complex_identifier() -> None:
     assert tokenize("AsyncLLMEngine") == [
-        "asyncllmengine", "async", "llm", "engine"
+        "asyncllmengine", "async", "llm", "engine",
+        "asyncllmengin", "engin",
     ]
 
 
 def test_punctuation() -> None:
     assert tokenize("model.generate()") == [
-        "model", "generate"
+        "model", "generate", "generat",
     ]
 
 
 def test_numbers() -> None:
     assert tokenize("max_tokens=2048") == [
-        "max_tokens", "max", "tokens", "2048"
+        "max_tokens", "max", "tokens", "2048",
+        "token",
     ]
 
 
@@ -71,5 +74,26 @@ def test_term_frequency() -> None:
 
 def test_mixed_identifier() -> None:
     assert tokenize("get_HTTPResponse") == [
-        "get_httpresponse", "get", "http", "response"
+        "get_httpresponse", "get", "http", "response",
+        "respons",
     ]
+
+
+def test_stopwords() -> None:
+    assert tokenize("the model is in the cache") == [
+        "model", "cache", "cach",
+    ]
+
+
+def test_only_stopwords() -> None:
+    assert tokenize("the is a") == []
+
+
+def test_stemming() -> None:
+    assert tokenize("loading models") == [
+        "loading", "models", "load", "model",
+    ]
+
+
+def test_unchanged_stem() -> None:
+    assert tokenize("model") == ["model"]
