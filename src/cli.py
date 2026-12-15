@@ -8,13 +8,18 @@ from tqdm import tqdm
 
 from src.indexer import build_index
 from src.models import (
+    Chunk,
+    MinimalSource,
     MinimalSearchResults,
     StudentSearchResults,
     UnansweredQuestion,
+    MinimalAnswer,
+    StudentSearchResultsAndAnswer,
     RagDataset,
 )
 from src.retriever import Retriever
 from src.evaluator import eval_dataset, analyze_failures
+from src.generator import Generator
 
 
 class CLI:
@@ -137,10 +142,64 @@ class CLI:
             print(f"Search dataset error: {error}", file=sys.stderr)
             sys.exit(1)
 
-    def answer(self, query: str, k: int = 5) -> None:
-        """Generate an answer using retrieved sources."""
-        print(f"Question: {query}")
-        print(f"Number of sources: {k}")
+    def answer(
+        self,
+        query: str,
+        k: int = 5,
+        index_dir: str = "data/processed",
+        output_path: str = "data/output/answer.json",
+    ) -> None:
+        """Answer a single question using retrieved context."""
+        try:
+            retriever = Retriever(Path(index_dir))
+            question = UnansweredQuestion(question=query)
+
+            # all relevant chunks from search for qwen:
+            chunks: list[Chunk] = retriever.search(
+                question.question, k
+            )
+
+            generator = Generator()
+            prompt: str = generator.build_prompt(
+                question.question, chunks
+            )
+            answer: str = generator.generate(prompt)
+
+            sources: list[MinimalSource] = [
+                MinimalSource(
+                    file_path=chunk.file_path,
+                    first_character_index=chunk.first_character_index,
+                    last_character_index=chunk.last_character_index,
+                )
+                for chunk in chunks
+            ]
+
+            result = MinimalAnswer(
+                question_id=question.question_id,
+                question=question.question,
+                retrieved_sources=sources,
+                answer=answer,
+            )
+
+            output = StudentSearchResultsAndAnswer(
+                search_results=[result],
+                k=k,
+            )
+
+            path = Path(output_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                output.model_dump_json(indent=4),
+                encoding="utf-8",
+            )
+
+            print(f"\nQuestion: {question.question}")
+            print(f"\nAnswer: {answer}")
+            print(f"\nSaved answer to {path}")
+
+        except (OSError, ValueError, TypeError, RuntimeError) as error:
+            print(f"Answer error: {error}", file=sys.stderr)
+            sys.exit(1)
 
     def answer_dataset(
         self,

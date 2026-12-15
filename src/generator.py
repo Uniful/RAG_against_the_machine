@@ -1,20 +1,134 @@
 # generator.py
 
-# Transformers will reuse the downloaded model files 
+# Transformers will reuse the downloaded model files
 # from the cache.
-# This is particularly convenient if you use the same model 
-# in several AI projects, because you don't need to store 
+# This is particularly convenient if you use the same model
+# in several AI projects, because you don't need to store
 # multiple copies.
+
+"""Generate answers using a pretrained language model."""
+
+import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
+from transformers import BatchEncoding
+from typing import cast
 
-MODEL_ID = "Qwen/Qwen3-0.6B"
+from src.models import Chunk
 
-tokenizer = AutoTokenizer.from_pretrained(
-    MODEL_ID,
-    local_files_only=True,
-)
+Q_MODEL = "Qwen/Qwen3-0.6B"
 
-model = AutoModelForCausalLM.from_pretrained(
-    MODEL_ID,
-    local_files_only=True,
-)
+
+class Generator:
+    """Generate answers from retrieved context."""
+
+    def __init__(self, qwen: str = Q_MODEL) -> None:
+        """Load the tokenizer and language model."""
+        # selects device, cuda allows PyTorch to use NVIDIA GPU
+        # on minimac we expect model to run on the CPU
+        # instruction about where computations should take place (cpu)
+        # uv run python -c "import torch; print(torch.cuda.is_available())"
+        # False
+        # torch.device: PyTorch object representing the computational
+        # device on which we want to perform calculations
+        if torch.cuda.is_available():
+            self.device = torch.device("cuda")
+        else:
+            self.device = torch.device("cpu")
+
+        # LLM model tokenizer (Hugging Face not bm25!)
+        # make input for qwen, numerical token IDs
+        self.tokenizer = AutoTokenizer.from_pretrained(qwen)
+
+        # loads pretrained model
+        # PyTorch loads the learned numerical values into tensors
+        # CausalLM that predicts next token based on the preceding ones
+        self.model = AutoModelForCausalLM.from_pretrained(qwen)
+
+        # places model's parameters on the selected computational device
+        # moves the model's parameters and buffers into the memory
+        # associated with the selected device
+        self.model.to(self.device)  # type: ignore[arg-type]
+
+        # PyTorch models have two modes:
+        # model.eval() - disabling training behaviour
+        # model.train()
+        # we are not training qwen, we are performing inference, using
+        # already trained model
+        self.model.eval()
+
+    def build_prompt(self, question: str, chunks: list[Chunk]) -> str:
+        """Construct a prompt using the retrieved context."""
+
+        context_parts: list[str] = []
+        # for generation, we mainly need file_path and text
+        for chunk in chunks:
+            context_parts.append(
+                f"Source: {chunk.file_path}\n"
+                f"{chunk.text}"
+            )
+        # combines all retrieved chunks into 1 string, separated by empty lines
+        context: str = "\n\n".join(context_parts)
+
+        prompt: str = (
+            "You are an assistant answering questions about vLLM.\n"
+            "Answer the question using the provided context.\n"
+            "Be concise and accurate.\n"
+            "If the context does not contain enough information, "
+            "say that you do not know.\n\n"
+            f"Context:\n{context}\n\n"
+            f"Question: {question}"
+        )
+
+        return prompt
+
+    def generate(self, prompt: str) -> str:
+        """Generate an answer using the language model.
+        Takes our constructed prompt, prepares it for Qwen,
+        generates new tokens and converts them back into readable text.
+        """
+        # Qwen is a conversational model. It understands messages
+        # with different roles, such as system, user and assistant.
+        # Our prompt is user's message.
+        messages: list[dict[str, str]] = [{"role": "user", "content": prompt}]
+
+        # BatchEncoding is a Hugging Face class that behaves like a dict
+        # but provides additional functionality, such as .to(device).
+        inputs: BatchEncoding = cast(
+            BatchEncoding,
+            self.tokenizer.apply_chat_template(
+                messages,
+                tokenize=True,
+                add_generation_prompt=True,
+                enable_thinking=False,
+                return_dict=True,
+                return_tensors="pt"
+            )
+        )
+
+        # Both, model parameters and input tensors,
+        # must be on the same device
+        inputs = inputs.to(self.device)
+
+        # inference
+        with torch.inference_mode():  # disable gradient tracking, overhead
+            outputs = self.model.generate(
+                **inputs,  # unpack dict into keyword arguments
+                max_new_tokens=128,  # generate max 128 additional tokens
+                do_sample=False  # select tokens deterministically over random
+            )
+
+        # extract only the answer, not original input tokens
+        input_length: int = inputs["input_ids"].shape[1]
+        generated_tokens: torch.Tensor = outputs[0][input_length:]
+
+        # decoding = reverse of tokenisation
+        # Text → Token IDs → Model → New token IDs → Text
+        answer: str = cast(
+            str,
+            self.tokenizer.decode(
+                generated_tokens,
+                skip_special_tokens=True
+            )
+        )
+
+        return answer.strip()

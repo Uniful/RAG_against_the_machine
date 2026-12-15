@@ -70,9 +70,9 @@ def eval_dataset(
     """
     Calculate average recall@k across the dataset.
     Investigate unsuccessful questions:
-    	evaluate ... --verbose
+      evaluate ... --verbose
     Save unsuccessful questions to a file
-        evaluate ... --verbose > docs_failures.txt
+      evaluate ... --verbose > docs_failures.txt
     """
     if not k_values or any(k <= 0 for k in k_values):
         raise ValueError("Invalid k values")
