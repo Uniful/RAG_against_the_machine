@@ -6,6 +6,53 @@ VLLM_DIR := data/raw/vllm-$(VLLM_VERSION)
 
 MODEL_ID := Qwen/Qwen3-0.6B
 
+# CLI arguments - uncomment only one
+# or override arguments directly from the terminal:
+# make run ARGS="index --max_chunk_size 2000"
+
+# ARGS = --help
+
+# Indexing
+# ARGS = index --max_chunk_size 1500
+
+# Single search
+ARGS = search "How to configure the OpenAI server?" --k 5
+
+# Search code dataset
+# ARGS = search_dataset \
+	--dataset_path data/datasets/UnansweredQuestions/dataset_code_public.json \
+	--k 5 \
+	--save_directory data/output/search_results/UnansweredQuestions
+
+# Search documentation dataset
+# ARGS = search_dataset \
+	--dataset_path data/datasets/UnansweredQuestions/dataset_docs_public.json \
+	--k 5 \
+	--save_directory data/output/search_results/UnansweredQuestions
+
+# Evaluate code
+# ARGS = evaluate \
+	--student_search_results_path data/output/search_results/UnansweredQuestions/dataset_code_public.json \
+	--dataset_path data/datasets/AnsweredQuestions/dataset_code_public.json
+
+# Evaluate documentation
+# ARGS = evaluate \
+	--student_search_results_path data/output/search_results/UnansweredQuestions/dataset_docs_public.json \
+	--dataset_path data/datasets/AnsweredQuestions/dataset_docs_public.json
+
+# Single answer
+# ARGS = answer "How to load a LoRA adapter?" --k 5
+
+# Answer code dataset
+# ARGS = answer_dataset \
+	--student_search_results_path data/output/search_results/UnansweredQuestions/dataset_code_public.json \
+	--save_directory data/output/search_results_and_answer/UnansweredQuestions
+
+# Answer documentation dataset
+# ARGS = answer_dataset \
+	--student_search_results_path data/output/search_results/UnansweredQuestions/dataset_docs_public.json \
+	--save_directory data/output/search_results_and_answer/UnansweredQuestions
+
 install:
 	@echo "Installing dependencies..."
 	uv sync --locked
@@ -44,11 +91,11 @@ download-data: download-vllm download-model
 
 run:
 	@echo "Running the main script..."
-	uv run python -m src
+	uv run python -m src $(ARGS)
 
 debug:
 	@echo "Running in debug mode..."
-	uv run python -m pdb -m src			# finish
+	uv run python -m pdb -m src	$(ARGS)
 
 test:
 	@echo "Running tests..."
