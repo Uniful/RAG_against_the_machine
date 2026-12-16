@@ -18,6 +18,8 @@ from pathlib import Path
 from src.models import Chunk, MinimalSource
 
 Q_MODEL = "Qwen/Qwen3-0.6B"
+MAX_INPUT_TOKENS = 4096  # max tokens allowed in the prompt
+MAX_NEW_TOKENS = 128  # max tokens Qwen is allowed to generate
 
 
 # outside of Generator class, cos no need for
@@ -84,28 +86,69 @@ class Generator:
         # already trained model
         self.model.eval()
 
-    def build_prompt(self, question: str, chunks: list[Chunk]) -> str:
-        """Construct a prompt using the retrieved context."""
-
-        context_parts: list[str] = []
-        # for generation, we mainly need file_path and text
-        for chunk in chunks:
-            context_parts.append(
-                f"Source: {chunk.file_path}\n"
-                f"{chunk.text}"
+    # count_tokens uses the same chat template parameters
+    # as our generate() method - thus we count not only
+    # the tokens in our prompt but also the special tokens created
+    # by Qwen's chat template.
+    def count_tokens(self, prompt: str) -> int:
+        """Count prompt tokens including chat template tokens."""
+        messages: list[dict[str, str]] = [
+            {"role": "user", "content": prompt}
+        ]
+        inputs = cast(
+            BatchEncoding,
+            self.tokenizer.apply_chat_template(
+                messages,
+                tokenize=True,
+                add_generation_prompt=True,
+                enable_thinking=False,
+                return_dict=True,
+                return_tensors="pt"
             )
-        # combines all retrieved chunks into 1 string, separated by empty lines
-        context: str = "\n\n".join(context_parts)
-
-        prompt: str = (
-            "You are an assistant answering questions about vLLM.\n"
-            "Answer the question using the provided context.\n"
-            "Be concise and accurate.\n"
-            "If the context does not contain enough information, "
-            "say that you do not know.\n\n"
-            f"Context:\n{context}\n\n"
-            f"Question: {question}"
         )
+        token_count: int = inputs["input_ids"].shape[1]
+        return token_count
+
+    def build_prompt(self, question: str, chunks: list[Chunk]) -> str:
+        """
+        Construct a prompt using the retrieved context
+        and that fits within the token budget.
+        """
+        selected_chunks = chunks.copy()
+        # loop to check/shorten prompt to the max_input_token limit
+        # for Qwen model - token budget:
+        while True:
+            context_parts: list[str] = []
+            # for generation, we mainly need file_path and text
+            for chunk in selected_chunks:
+                context_parts.append(
+                    f"Source: {chunk.file_path}\n"
+                    f"{chunk.text}"
+                )
+            # combines all retrieved chunks into 1 string,
+            # separated by empty lines:
+            context: str = "\n\n".join(context_parts)
+
+            prompt: str = (
+                "You are an assistant answering questions about vLLM.\n"
+                "Answer the question using the provided context.\n"
+                "Be concise and accurate.\n"
+                "If the context does not contain enough information, "
+                "say that you do not know.\n\n"
+                f"Context:\n{context}\n\n"
+                f"Question: {question}"
+            )
+
+            token_count: int = self.count_tokens(prompt)
+            print(
+                f"Selected chunks: {len(selected_chunks)}/{len(chunks)}, "
+                f"Tokens: {token_count}/{MAX_INPUT_TOKENS}"
+            )
+            if token_count <= MAX_INPUT_TOKENS:
+                return prompt
+            if not selected_chunks:
+                raise ValueError("Question exceeds token budget")
+            selected_chunks.pop()  # chunks out the least relevant chunk
         return prompt
 
     def generate(self, prompt: str) -> str:
@@ -132,6 +175,18 @@ class Generator:
             )
         )
 
+        # e.g. tokenizer returns a 2D tensor:
+        # inputs["inputs_ids"] contain tensor([[151644, 872, 198, 2345, 5678]])
+        # its shape is torch.Size([1, 5]) - shape[0] = 1, shape[1] = 5
+        input_length: int = inputs["input_ids"].shape[1]  # nb of tokens
+
+        if input_length > MAX_INPUT_TOKENS:
+            raise ValueError(
+                f"Prompt contains {input_length} tokens. "
+                f"Maximum allowed: {MAX_INPUT_TOKENS}. "
+                "Reduce the number of retrieved sources."
+            )
+
         # Both, model parameters and input tensors,
         # must be on the same device
         inputs = inputs.to(self.device)
@@ -140,12 +195,11 @@ class Generator:
         with torch.inference_mode():  # disable gradient tracking, overhead
             outputs = self.model.generate(
                 **inputs,  # unpack dict into keyword arguments
-                max_new_tokens=128,  # generate max 128 additional tokens
+                max_new_tokens=MAX_NEW_TOKENS,  # generate max 128 new tokens
                 do_sample=False  # select tokens deterministically over random
             )
 
         # extract only the answer, not original input tokens
-        input_length: int = inputs["input_ids"].shape[1]
         generated_tokens: torch.Tensor = outputs[0][input_length:]
 
         # decoding = reverse of tokenisation
