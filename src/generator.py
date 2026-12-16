@@ -16,6 +16,8 @@ from typing import cast
 from pathlib import Path
 
 from src.models import Chunk, MinimalSource
+from src.indexer import CORPUS_DIR
+from src.chunker import MAX_CHUNK_SIZE
 
 Q_MODEL = "Qwen/Qwen3-0.6B"
 MAX_INPUT_TOKENS = 4096  # max tokens allowed in the prompt
@@ -26,18 +28,33 @@ MAX_NEW_TOKENS = 128  # max tokens Qwen is allowed to generate
 # self.model, self.tokenizer or self.device
 # It is an independent operation
 # that we can also test without loading Qwen.
-def reconstruct_chunks(sources: list[MinimalSource]) -> list[Chunk]:
+def reconstruct_chunks(
+    sources: list[MinimalSource],
+    corpus_dir: Path = CORPUS_DIR,
+) -> list[Chunk]:
     """
-    Reconstruct chunks from saved source locations.
+    Reconstruct and validate chunks from saved source locations.
     """
     chunks: list[Chunk] = []
+    # resolve() - converts relative path to absolute
+    # resolves symbolic links (../.)
+    corpus_root: Path = corpus_dir.resolve()
     for source in sources:
-        path = Path(source.file_path)
+        path: Path = Path(source.file_path)
+        resolved_path: Path = path.resolve()
+        if not resolved_path.is_relative_to(corpus_root):
+            raise ValueError(f"Source outside corpus: {path}")
+        if not resolved_path.is_file():
+            raise FileNotFoundError(f"Source file not found: {path}")
+
         text: str = path.read_text(encoding="utf-8")  # same encoding!
         start: int = source.first_character_index
         end: int = source.last_character_index
         if not 0 <= start < end <= len(text):
             raise ValueError(f"Invalid source span in {path}")
+        if end - start > MAX_CHUNK_SIZE:
+            raise ValueError(f"Source exceeds max chunk size: {path}")
+
         chunk = Chunk(
             file_path=source.file_path,
             first_character_index=start,

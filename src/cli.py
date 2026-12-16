@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from tqdm import tqdm
 
-from src.indexer import build_index
+from src.indexer import build_index, CORPUS_DIR
 from src.models import (
     Chunk,
     MinimalSource,
@@ -214,6 +214,7 @@ class CLI:
         self,
         student_search_results_path: str,
         save_directory: str,
+        corpus_dir: str = str(CORPUS_DIR)
     ) -> None:
         """
         Generate answers for previously retrieved questions.
@@ -245,7 +246,8 @@ class CLI:
                 unit="question",
             ):
                 chunks: list[Chunk] = reconstruct_chunks(
-                    result.retrieved_sources
+                    result.retrieved_sources,
+                    Path(corpus_dir)
                 )
                 prompt: str = generator.build_prompt(
                     result.question, chunks
