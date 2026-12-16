@@ -23,8 +23,9 @@ from src.generator import Generator, reconstruct_chunks
 
 
 class CLI:
-    """Index, search, answer and evaluate the vLLM corpus."""
-
+    """
+    Index, search, answer and evaluate the vLLM corpus.
+    """
     def index(
         self,
         max_chunk_size: int = 2000,
@@ -42,7 +43,7 @@ class CLI:
                 output_dir=Path(output_dir),
             )
         # from None suppresses the original exception traceback
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, TypeError) as error:
             print(f"Indexing error: {error}")
             raise SystemExit(1) from None  # ends with unsuccesfull exit status
 

@@ -31,11 +31,9 @@ class Retriever:
             raise FileNotFoundError(
                 "Chunks not found. Run indexing first."
             )
-
         self.index: bm25s.BM25 = bm25s.BM25.load(
             str(index_dir / "bm25_index")
         )
-
         with chunks_path.open("r", encoding="utf-8") as file:
             chunks_data: list[dict[str, Any]] = json.load(file)
         self.chunks: list[Chunk] = [
@@ -49,8 +47,12 @@ class Retriever:
         retriever = Retriever(Path("data/processed"))
         retriever.search("How to load a model?", 3)
         """
+        if type(k) is not int:
+            raise TypeError("k must be an integer")
         if not 1 <= k <= len(self.chunks):
             raise ValueError("Invalid nb of requested chunks")
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Invalid question")
         query_tokens: list[str] = tokenize(query)
         if not query_tokens:
             raise ValueError("Question contains no searchable tokens")
@@ -61,9 +63,13 @@ class Retriever:
             [query_tokens],
             k=k
         )
+        # print(results)
+        # print(scores)
         # for one question only one list: results[0]
         # e.g. results = [[42, 17, 103]]  id of chunks
         #      scores = [[8.52, 6.31, 4.12]]  scores of chunks
+        if not any(score > 0 for score in scores[0]):
+            raise ValueError("No relevant sources found")
 
         # self.chunks contains all chunks from our indexed vLLM corpus.
         # make a list of Chunk(s) only with the ids in results[0]

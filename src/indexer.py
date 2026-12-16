@@ -177,6 +177,8 @@ def build_index(
     output_dir: Path = PROCESSED_DIR,
 ) -> None:
     """Run the complete corpus indexing pipeline."""
+    if type(max_chunk_size) is not int:
+        raise TypeError("Maximum chunk size must be an integer")
     if not 1 <= max_chunk_size <= MAX_CHUNK_SIZE:
         raise ValueError("Invalid maximum chunk size")
 
