@@ -7,8 +7,8 @@ import re
 from pathlib import Path
 from src.models import Chunk
 
-MAX_CHUNK_SIZE = 2000
-DEFAULT_OVERLAP = 200
+MAX_CHUNK_SIZE: int = 2000
+DEFAULT_OVERLAP: int = 200
 
 
 def get_line_offsets(text: str) -> list[int]:
@@ -16,9 +16,13 @@ def get_line_offsets(text: str) -> list[int]:
     Return the starting character offset of each line.
     "Hello\nWorld\nPython"
     [0, 6, 12, 18]  18 represents the end of the document
+    Args:
+        text: Complete source document.
+    Returns:
+        List of line offsets, including the final document length.
     """
-    offsets = [0]
-    lines = text.splitlines(keepends=True)
+    offsets: list[int] = [0]
+    lines: list[str] = text.splitlines(keepends=True)
     for line in lines:
         offsets.append(offsets[-1] + len(line))
     return offsets
@@ -32,7 +36,28 @@ def split_span(
     max_chunk_size: int = MAX_CHUNK_SIZE,
     overlap: int = DEFAULT_OVERLAP,
 ) -> list[Chunk]:
-    """Split a character span into overlapping chunks."""
+    """
+    Split a character span into overlapping chunks.
+    Limit the overlap to at most 10% of the maximum chunk size
+    and skip whitespace-only chunks.
+
+    Args:
+        text: Complete source document.
+        file_path: Path to the source file.
+        start: Inclusive starting character index.
+        end: Exclusive ending character index.
+        max_chunk_size: Maximum number of characters per chunk.
+        overlap: Requested number of overlapping characters
+            between consecutive chunks.
+
+    Returns:
+        List of chunks containing source paths, character indices,
+        and extracted text.
+
+    Raises:
+        ValueError: If the chunk size, overlap, or character span
+            is invalid.
+    """
     if not 1 <= max_chunk_size <= MAX_CHUNK_SIZE:
         raise ValueError("Invalid maximum chunk size")
     if overlap < 0:
@@ -46,8 +71,8 @@ def split_span(
 
     while start < end:
         # final chunk not to extend beyond the end of text
-        chunk_end = min(start + max_chunk_size, end)
-        chunk_text = text[start:chunk_end]
+        chunk_end: int = min(start + max_chunk_size, end)
+        chunk_text: str = text[start:chunk_end]
 
         if chunk_text.strip():
             chunks.append(
@@ -69,17 +94,34 @@ def chunk_python(
     file_path: str,
     max_chunk_size: int = MAX_CHUNK_SIZE,
 ) -> list[Chunk]:
-    """Chunk Python code using AST structure."""
+    """
+    Split Python source code using AST boundaries.
+    Preserve top-level functions, asynchronous functions, classes,
+    and their decorators where possible. Split oversized sections
+    into overlapping chunks. Fall back to character-based chunking
+    if AST parsing fails.
+
+    Args:
+        text: Complete Python source code.
+        file_path: Path to the Python source file.
+        max_chunk_size: Maximum number of characters per chunk.
+
+    Returns:
+        List of chunks in their original document order.
+
+    Raises:
+        ValueError: If the maximum chunk size is invalid.
+    """
     try:
-        tree = ast.parse(text)
+        tree: ast.Module = ast.parse(text)
     # not abbandoning the file but do ordinary overlapping chunks
     except SyntaxError:
         return split_span(
             text, file_path, 0, len(text), max_chunk_size
         )
 
-    offsets = get_line_offsets(text)
-    boundaries = [0]
+    offsets: list[int] = get_line_offsets(text)
+    boundaries: list[int] = [0]
 
     # not ast.walk(), yes tree.body
     # we want only top-level definitions not nested ones
@@ -120,7 +162,22 @@ def chunk_markdown(
     file_path: str,
     max_chunk_size: int = MAX_CHUNK_SIZE,
 ) -> list[Chunk]:
-    """Chunk Markdown documents using heading boundaries."""
+    """
+    Split Markdown documents using heading boundaries.
+    Identify headings outside fenced code blocks and split
+    oversized sections into overlapping chunks.
+
+    Args:
+        text: Complete Markdown document.
+        file_path: Path to the Markdown source file.
+        max_chunk_size: Maximum number of characters per chunk.
+
+    Returns:
+        List of chunks in their original document order.
+
+    Raises:
+        ValueError: If the maximum chunk size is invalid.
+    """
     boundaries: list[int] = [0]
     offset: int = 0
     # marker, track  a commented code fence block ``` or ~~~
@@ -176,7 +233,23 @@ def chunk_file(
     path: Path,
     max_chunk_size: int = MAX_CHUNK_SIZE,  # assigns if missing
 ) -> list[Chunk]:
-    """Read a source file and apply its chunking strategy."""
+    """
+    Read a source file and apply the appropriate chunking strategy.
+    Use AST-based chunking for Python files, heading-based chunking
+    for Markdown files, and character-based chunking for other files.
+
+    Args:
+        path: Path to the source file.
+        max_chunk_size: Maximum number of characters per chunk.
+
+    Returns:
+        List of chunks, or an empty list if the file is unreadable,
+        empty, whitespace-only, contains null bytes, or cannot be
+        decoded as UTF-8.
+
+    Raises:
+        ValueError: If the maximum chunk size is invalid.
+    """
     if not 1 <= max_chunk_size <= MAX_CHUNK_SIZE:
         raise ValueError("Invalid maximum chunk size")
 

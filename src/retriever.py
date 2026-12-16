@@ -5,6 +5,8 @@
 import json
 from pathlib import Path
 from typing import Any
+import numpy as np
+from numpy.typing import NDArray
 
 import bm25s
 
@@ -18,12 +20,25 @@ from src.models import (
 
 
 class Retriever:
-    """
-    Load and search a persisted BM25 index.
+    """Load and search a persisted BM25 index.
+
+    Retrieve ranked source chunks using lexical similarity
+    between a query and the indexed corpus.
+
+    Attributes:
+        index: Loaded BM25 index used for relevance scoring.
+        chunks: Indexed source chunks stored in BM25 document order.
     """
     def __init__(self, index_dir: Path) -> None:
         """
         Load the BM25 index and its associated chunks.
+        Args:
+            index_dir: Directory containing bm25_index and chunks.json.
+
+        Raises:
+            FileNotFoundError: If required index files are missing.
+            OSError: If an index file cannot be read.
+            ValueError: If the stored JSON or chunk data is invalid.
         """
         # retrieving from output file data/processed/chunks.json
         chunks_path: Path = index_dir / "chunks.json"
@@ -46,6 +61,22 @@ class Retriever:
         Return the k most relevant chunks.
         retriever = Retriever(Path("data/processed"))
         retriever.search("How to load a model?", 3)
+        Tokenize the query using the same tokenizer as the indexer,
+        rank indexed chunks using BM25 scores, and map the returned
+        document IDs to their corresponding Chunk objects.
+
+        Args:
+            query: Natural-language question or search query.
+            k: Number of chunks to retrieve.
+
+        Returns:
+            List of retrieved chunks ordered by decreasing relevance score.
+
+        Raises:
+            TypeError: If k is not an integer.
+            ValueError: If k is outside the valid range, the query is
+                invalid, no searchable tokens are found, or all retrieved
+                scores are zero or negative.
         """
         if type(k) is not int:
             raise TypeError("k must be an integer")
@@ -59,6 +90,8 @@ class Retriever:
         # index.retrieve return tuple containing two NumPy arrays
         # is tuple (results, scores)
         # BM25S uses NumPy arrays
+        results: NDArray[np.integer[Any]]
+        scores: NDArray[np.floating[Any]]
         results, scores = self.index.retrieve(
             [query_tokens],
             k=k
@@ -89,8 +122,25 @@ class Retriever:
         question: UnansweredQuestion,
         k: int,
     ) -> MinimalSearchResults:
-        """Retrieve relevant sources for a question."""
-        chunks = self.search(question.question, k)
+        """
+        Retrieve relevant sources for a question.
+        Convert retrieved Chunk objects into MinimalSource objects,
+        excluding the chunk text from the structured search results.
+
+        Args:
+            question: Question containing its identifier and query text.
+            k: Number of sources to retrieve.
+
+        Returns:
+            Structured search results containing the question identifier,
+            question text, and ranked source locations.
+
+        Raises:
+            TypeError: If k is not an integer.
+            ValueError: If k or the query is invalid, or no relevant
+                sources are found.
+        """
+        chunks: list[Chunk] = self.search(question.question, k)
         # convert CHunk into MinimalSource, exclude text attribute
         # list of inherited parts MinimalSource from list[Chunk]:
         sources: list[MinimalSource] = [

@@ -1,6 +1,6 @@
 # evaluator.py
 
-"""Evaluate retrieval quality using recall@k."""
+"""Evaluate retrieval quality using recall@k and source ovelap."""
 
 from src.models import (
     MinimalSource,
@@ -9,25 +9,37 @@ from src.models import (
     StudentSearchResults,
 )
 
-IOU_THRESHOLD = 0.05
+IOU_THRESHOLD: float = 0.05
 
 
 def calculate_iou(
     expected: MinimalSource,
     retrieved: MinimalSource,
 ) -> float:
-    """Calculate intersection over union of two character ranges."""
-    start1 = expected.first_character_index
-    end1 = expected.last_character_index
-    start2 = retrieved.first_character_index
-    end2 = retrieved.last_character_index
+    """
+    Calculate intersection over union of two character ranges.
+    Treat character ranges as half-open intervals. Return zero
+    when the union has no positive length.
+
+    Args:
+        expected: Ground-truth source location.
+        retrieved: Retrieved source location.
+
+    Returns:
+        Ratio of the intersection length to the union length,
+        between 0.0 and 1.0 for valid character ranges.
+    """
+    start1: int = expected.first_character_index
+    end1: int = expected.last_character_index
+    start2: int = retrieved.first_character_index
+    end2: int = retrieved.last_character_index
     # lower end - higher start
-    intersection = max(
+    intersection: int = max(
         0,
         min(end1, end2) - max(start1, start2),
     )
     # addition of two spans - one intersection(so not counted twice)
-    union = (end1 - start1) + (end2 - start2) - intersection
+    union: int = (end1 - start1) + (end2 - start2) - intersection
     # i / u
     return intersection / union if union > 0 else 0.0
 
@@ -36,7 +48,18 @@ def sources_match(
     expected: MinimalSource,
     retrieved: MinimalSource,
 ) -> bool:
-    """Check whether a retrieved source matches an expected source."""
+    """
+    Determine whether a retrieved source matches an expected source.
+    Require identical file paths and an intersection over union
+    greater than or equal to IOU_THRESHOLD.
+
+    Args:
+        expected: Ground-truth source location.
+        retrieved: Retrieved source location.
+
+    Returns:
+        True if the source locations match, otherwise False.
+    """
     return (
         expected.file_path == retrieved.file_path
         and calculate_iou(expected, retrieved) >= IOU_THRESHOLD
@@ -48,7 +71,23 @@ def recall_at_k(
     retrieved_sources: list[MinimalSource],
     k: int,
 ) -> float:
-    """Calculate recall@k for a single question."""
+    """
+    Calculate recall@k for a single question.
+    Count each expected source at most once if it matches any
+    of the first k retrieved sources.
+
+    Args:
+        expected_sources: Ground-truth source locations.
+        retrieved_sources: Retrieved sources ranked by relevance.
+        k: Maximum number of retrieved sources to inspect.
+
+    Returns:
+        Fraction of expected sources successfully retrieved,
+        or 0.0 if no expected sources are provided.
+
+    Raises:
+        ValueError: If k is not positive.
+    """
     if k <= 0:
         raise ValueError("k must be positive")
     if not expected_sources:
@@ -72,7 +111,23 @@ def eval_dataset(
     Investigate unsuccessful questions:
       evaluate ... --verbose
     Save unsuccessful questions to a file
-      evaluate ... --verbose > docs_failures.txt
+      evaluate ... --verbose > docs_failures.
+    Match questions by their identifiers and calculate the mean
+    recall for each requested k value. Skip questions without
+    expected sources and treat missing retrieval results as empty.
+
+    Args:
+        student_results: Structured retrieval results.
+        dataset: Dataset containing ground-truth questions and sources.
+        k_values: Retrieval cutoffs at which recall is calculated.
+
+    Returns:
+        Dictionary mapping each k value to its average recall.
+
+    Raises:
+        ValueError: If k_values is empty or contains nonpositive
+            values, the dataset contains unanswered questions,
+            or no questions are available for evaluation.
     """
     if not k_values or any(k <= 0 for k in k_values):
         raise ValueError("Invalid k values")
@@ -90,7 +145,7 @@ def eval_dataset(
         k: 0.0 for k in k_values
     }
 
-    evaluated = 0
+    evaluated: int = 0
     for question in dataset.rag_questions:
         if not isinstance(question, AnsweredQuestion):
             raise ValueError("Ground truth must contain answered questions")
@@ -99,7 +154,7 @@ def eval_dataset(
             continue
         # If the question ID exists, return its retrieved sources
         # Otherwise, return an empty list.
-        retrieved = retrieved_by_id.get(
+        retrieved: list[MinimalSource] = retrieved_by_id.get(
             question.question_id, []
         )
 
@@ -136,14 +191,28 @@ def analyze_failures(
     dataset: RagDataset,
     k: int = 5,
 ) -> None:
-    """Report questions with incomplete retrieval."""
+    """
+    Report questions with incomplete retrieval.
+    Print question identifiers, recall scores, expected sources,
+    retrieved source locations, and the total number of failures.
+    Skip questions without expected sources.
+
+    Args:
+        student_results: Structured retrieval results.
+        dataset: Dataset containing ground-truth questions and sources.
+        k: Maximum number of retrieved sources to inspect.
+
+    Raises:
+        ValueError: If the dataset contains unanswered questions
+            or k is not positive when recall is calculated.
+    """
 
     retrieved_by_id: dict[str, list[MinimalSource]] = {
         result.question_id: result.retrieved_sources
         for result in student_results.search_results
     }
 
-    failed = 0
+    failed: int = 0
 
     for question in dataset.rag_questions:
         if not isinstance(question, AnsweredQuestion):
@@ -152,9 +221,11 @@ def analyze_failures(
         if not question.sources:
             continue
 
-        retrieved = retrieved_by_id.get(question.question_id, [])
+        retrieved: list[MinimalSource] = retrieved_by_id.get(
+            question.question_id, []
+        )
 
-        recall = recall_at_k(question.sources, retrieved, k)
+        recall: float = recall_at_k(question.sources, retrieved, k)
 
         if recall == 1.0:
             continue

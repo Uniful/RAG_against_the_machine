@@ -23,6 +23,7 @@ def corpus_dir(tmp_path: Path) -> Path:
 
     return corpus
 
+
 @pytest.fixture
 def generator() -> Generator:
     """Create a generator without loading the language model."""
@@ -46,6 +47,7 @@ def sample_chunks() -> list[Chunk]:
             text="GPU parallel",
         ),
     ]
+
 
 def test_reconstruct_valid_source(corpus_dir: Path) -> None:
     """Verify that a valid source is reconstructed correctly."""
@@ -149,7 +151,6 @@ def test_reversed_indices(corpus_dir: Path) -> None:
         first_character_index=100,
         last_character_index=50,
     )
-
     with pytest.raises(ValueError, match="Invalid source span"):
         reconstruct_chunks([source], corpus_dir)
 
@@ -161,7 +162,6 @@ def test_equal_indices(corpus_dir: Path) -> None:
         first_character_index=10,
         last_character_index=10,
     )
-
     with pytest.raises(ValueError, match="Invalid source span"):
         reconstruct_chunks([source], corpus_dir)
 
@@ -173,7 +173,6 @@ def test_chunk_exceeds_maximum_size(corpus_dir: Path) -> None:
         first_character_index=0,
         last_character_index=MAX_CHUNK_SIZE + 1,
     )
-
     with pytest.raises(ValueError, match="max chunk size"):
         reconstruct_chunks([source], corpus_dir)
 
@@ -185,10 +184,9 @@ def test_chunk_at_maximum_size(corpus_dir: Path) -> None:
         first_character_index=0,
         last_character_index=MAX_CHUNK_SIZE,
     )
-
     chunks = reconstruct_chunks([source], corpus_dir)
-
     assert len(chunks[0].text) == MAX_CHUNK_SIZE
+
 
 def test_prompt_contains_question(
     generator: Generator,
@@ -202,6 +200,7 @@ def test_prompt_contains_question(
 
     assert question in prompt
 
+
 def test_prompt_contains_sources(
     generator: Generator,
     sample_chunks: list[Chunk],
@@ -214,6 +213,7 @@ def test_prompt_contains_sources(
     assert "second.md" in prompt
     assert "LoRA adapter" in prompt
     assert "GPU parallel" in prompt
+
 
 def test_prompt_reduces_context(
     generator: Generator,
@@ -230,6 +230,7 @@ def test_prompt_reduces_context(
     assert "first.md" in prompt
     assert "second.md" not in prompt
 
+
 def test_prompt_preserves_original_chunks(
     generator: Generator,
     sample_chunks: list[Chunk],
@@ -245,6 +246,7 @@ def test_prompt_preserves_original_chunks(
     assert len(sample_chunks) == 2
     assert sample_chunks[0].file_path == "first.md"
     assert sample_chunks[1].file_path == "second.md"
+
 
 def test_prompt_exceeds_budget(
     generator: Generator,

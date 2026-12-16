@@ -8,24 +8,18 @@ load_model	    -> load_model, load, model
 CacheManager	-> cachemanager, cache, manager
 AsyncLLMEngine	-> asyncllmengine, async, llm, engine
 
-Limitation -> Possible improvement
-English words only (ASCII letters) -> Unicode-aware tokenization |
-`LoRAAdapter` splits imperfectly -> Special handling of technical acronyms |
-`loading` and `load` are different tokens -> Stemming
-Common words such as `the`, `is`, `a` -> Stopword filtering
-Synonyms such as `remove` and `delete` -> Semantic retrieval
-Identifier expansion increases document token count ->
-        -> Evaluate its impact on BM25 length normalization
-
-
+Normalize natural language and programming identifiers using
+lowercasing, identifier expansion, stopword filtering, and
+English stemming.
+Preserve repeated tokens for BM25 term frequency scoring.
 """
 
 import re
 import Stemmer
 
-STEMMER = Stemmer.Stemmer("english")
+STEMMER: Stemmer.Stemmer = Stemmer.Stemmer("english")
 
-STOPWORDS = {
+STOPWORDS: set[str] = {
     "a", "an", "the", "is", "are", "was", "were",
     "be", "been", "being", "of", "to", "in", "on",
     "at", "by", "for", "with", "and", "or",
@@ -36,18 +30,32 @@ STOPWORDS = {
 
 
 def tokenize(text: str) -> list[str]:
-    """Extract normalized words and identifier components."""
+    """Extract normalized words and identifier components.
+
+    Preserve lowercase original identifiers and expand snake_case,
+    camelCase, PascalCase, and acronym-based identifiers.
+    Remove common English stopwords and append distinct stems
+    for alphabetic tokens. Preserve repeated tokens for BM25
+    term frequency scoring.
+
+    Args:
+        text: Source document or search query to tokenize.
+
+    Returns:
+        List of normalized tokens, identifier components,
+        and additional stemmed tokens.
+    """
     tokens: list[str] = []
     # finds all non-overlapping matches throughout the string
     # preserve underscores, they are part of Python identifiers
-    words = re.findall(r"[a-zA-Z0-9_]+", text)
+    words: list[str] = re.findall(r"[a-zA-Z0-9_]+", text)
 
     for word in words:
-        original = word.lower()  # preserve the original word
+        original: str = word.lower()  # preserve the original word
         tokens.append(original)  # AsyncLLMEngine -> asyncllmengine
 
         # Split snake_case identifiers.
-        expanded = word.replace("_", " ")
+        expanded: str = word.replace("_", " ")
 
         # Split acronyms followed by capitalized words.
         expanded = re.sub(
@@ -67,7 +75,7 @@ def tokenize(text: str) -> list[str]:
 
         # Normalize and extract individual components.
         # "Async LLM Engine" -> ["async", "llm", "engine"]
-        parts = expanded.lower().split()
+        parts: list[str] = expanded.lower().split()
 
         # "load_model" -> ["load_model", "load", "model"]
         for part in parts:
@@ -75,7 +83,7 @@ def tokenize(text: str) -> list[str]:
                 tokens.append(part)
         # not removing all duplicates using set()
         # cos bm25 is sensitive to term frequency
-    filtered_tokens = [
+    filtered_tokens: list[str] = [
         token for token in tokens
         if token not in STOPWORDS
     ]
@@ -84,7 +92,7 @@ def tokenize(text: str) -> list[str]:
 
     for token in filtered_tokens:
         if token.isalpha():
-            stem = STEMMER.stemWord(token)
+            stem: str = STEMMER.stemWord(token)
             if stem != token:
                 stemmed_tokens.append(stem)
 

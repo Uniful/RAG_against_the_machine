@@ -58,6 +58,24 @@ indexer.py
     └── Save to data/processed/
 ```
 
+### Models
+```bash
+BaseModel
+│
+├── MinimalSource
+│   └── Chunk
+│
+├── UnansweredQuestion
+│   └── AnsweredQuestion
+│
+├── MinimalSearchResults
+│   └── MinimalAnswer
+│
+├── RagDataset
+├── StudentSearchResults
+└── StudentSearchResultsAndAnswer
+```
+
 ### Retrieval pipeline
 
 uv run python -m src search "What is LoRA?" --k 5

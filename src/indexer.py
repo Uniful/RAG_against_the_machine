@@ -15,11 +15,11 @@ from src.models import Chunk
 from src.tokenizer import tokenize
 
 
-CORPUS_DIR = Path("data/raw/vllm-0.10.1")
-PROCESSED_DIR = Path("data/processed")
+CORPUS_DIR: Path = Path("data/raw/vllm-0.10.1")
+PROCESSED_DIR: Path = Path("data/processed")
 
 # Membership checking in a set has average time complexity of O(1).
-SUPPORTED_SUFFIXES = {
+SUPPORTED_SUFFIXES: set[str] = {
     ".py",
     ".md",
     ".markdown",
@@ -38,7 +38,7 @@ SUPPORTED_SUFFIXES = {
     ".cuh",  # cuda can have useful info for code-related questions
 }
 
-EXCLUDED_DIRS = {
+EXCLUDED_DIRS: set[str] = {
     ".git",
     "__pycache__",
     ".venv",
@@ -52,6 +52,15 @@ def discover_files(corpus_dir: Path) -> list[Path]:
     arguments: data/raw/vllm-0.10.1
     returns: list of all paths to supported source files in the corpus
     Discover supported source files in the corpus.
+    Exclude configured directories and sort paths for deterministic ordering.
+    Args:
+        corpus_dir: Root directory of the source corpus.
+
+    Returns:
+        Sorted list of supported source file paths.
+
+    Raises:
+        FileNotFoundError: If the corpus path is not a directory.
     """
     if not corpus_dir.is_dir():
         raise FileNotFoundError(
@@ -91,6 +100,15 @@ def collect_chunks(
     arguments: list of paths
     returns: list of Chunks
     Read and chunk all discovered source files.
+    Args:
+        files: Source file paths to process.
+        max_chunk_size: Maximum number of characters per chunk.
+
+    Returns:
+        List of chunks in file and document order.
+
+    Raises:
+        ValueError: If a processed file receives an invalid chunk size.
     """
     chunks: list[Chunk] = []
     # just wrap any iterable with tqdm(iterable), and you're done
@@ -114,6 +132,17 @@ def save_index(
     Tokenize chunks
     - build and persist/save "bm25_index"
     - save chunks from input: to dict -> "chunks.json"
+    Build and persist a BM25 index and its associated chunks.
+    Tokenize filenames and chunk text, build a Lucene-style BM25 index,
+    and save the index and chunk metadata in matching order.
+
+    Args:
+        chunks: Source chunks to index.
+        output_dir: Directory for bm25_index and chunks.json.
+
+    Raises:
+        ValueError: If no chunks or searchable tokens are available.
+        OSError: If an output directory or file cannot be written.
     """
     if not chunks:
         raise ValueError("No chunks available for indexing")
@@ -160,7 +189,7 @@ def save_index(
         for chunk in chunks
     ]
 
-    chunks_path = output_dir / "chunks.json"
+    chunks_path: Path = output_dir / "chunks.json"
 
     with chunks_path.open("w", encoding="utf-8") as file:
         json.dump(
@@ -176,28 +205,43 @@ def build_index(
     corpus_dir: Path = CORPUS_DIR,
     output_dir: Path = PROCESSED_DIR,
 ) -> None:
-    """Run the complete corpus indexing pipeline."""
+    """
+    Run the complete corpus indexing pipeline.
+    Discover files, collect chunks, save the index, and report elapsed time.
+
+    Args:
+        max_chunk_size: Maximum number of characters per chunk.
+        corpus_dir: Root directory of the source corpus.
+        output_dir: Directory for the generated index and chunks.
+
+    Raises:
+        TypeError: If max_chunk_size is not an integer.
+        ValueError: If the chunk size is invalid or no supported files,
+            chunks, or searchable tokens are available.
+        FileNotFoundError: If the corpus directory does not exist.
+        OSError: If index persistence fails.
+    """
     if type(max_chunk_size) is not int:
         raise TypeError("Maximum chunk size must be an integer")
     if not 1 <= max_chunk_size <= MAX_CHUNK_SIZE:
         raise ValueError("Invalid maximum chunk size")
 
-    start_time = perf_counter()
+    start_time: float = perf_counter()
 
-    files = discover_files(corpus_dir)
+    files: list[Path] = discover_files(corpus_dir)
 
     if not files:
         raise ValueError("No supported source files found")
 
     print(f"Discovered {len(files)} source files")
 
-    chunks = collect_chunks(files, max_chunk_size)
+    chunks: list[Chunk] = collect_chunks(files, max_chunk_size)
 
     print(f"Generated {len(chunks)} chunks")
 
     save_index(chunks, output_dir)
 
-    elapsed = perf_counter() - start_time
+    elapsed: float = perf_counter() - start_time
 
     print(f"Indexing completed in {elapsed:.2f} seconds")
     print(f"Indices saved under {output_dir}/")

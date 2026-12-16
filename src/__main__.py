@@ -1,5 +1,8 @@
 # main.py
 
+"""Provide the command-line entry point for the RAG application."""
+
+
 import fire
 from src.cli import CLI
 
@@ -7,7 +10,8 @@ from src.cli import CLI
 def main() -> None:
     """
     Entry point for the RAG application.
-    Fire examines our CLI class
+    Expose the public CLI methods through Python Fire,
+    examines our CLI class
     and makes its public methods accessible from terminal.
     """
     fire.Fire(CLI)

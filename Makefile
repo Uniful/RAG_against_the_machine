@@ -13,7 +13,7 @@ MODEL_ID := Qwen/Qwen3-0.6B
 # ARGS = --help
 
 # Indexing
-# ARGS = index --max_chunk_size 1500
+ARGS = index --max_chunk_size 2000
 
 # Single search
 # ARGS = search "How to configure the OpenAI server?" --k 5
@@ -25,7 +25,7 @@ MODEL_ID := Qwen/Qwen3-0.6B
 	--save_directory data/output/search_results/UnansweredQuestions
 
 # Search documentation dataset
-ARGS = search_dataset \
+# ARGS = search_dataset \
 	--dataset_path data/datasets/UnansweredQuestions/dataset_docs_public.json \
 	--k 5 \
 	--save_directory data/output/search_results/UnansweredQuestions
@@ -95,7 +95,7 @@ run:
 
 debug:
 	@echo "Running in debug mode..."
-	uv run python -m pdb -m src	$(ARGS)
+	uv run python -m pdb -m src $(ARGS)
 
 test:
 	@echo "Running tests..."
@@ -103,7 +103,7 @@ test:
 # --basetemp argument specifies the base dir for temp test files
 # pytest clears that directory at the beginning of each test run
 # e.g. 4_2_rag/.pytest_tmp/test_negative_k0
-# configurated in project.toml file
+# configurated in pyproject.toml file
 
 test-retrieval:
 	bash scripts/test_retrieval.sh
@@ -141,7 +141,7 @@ lint:
 	uv run flake8 .
 	@echo "Running mypy..."
 	uv run mypy .
-# moving flags into project.toml file, 
+# moving flags into pyproject.toml file, 
 # ensures that the same mypy configuration is applied 
 # whenever you run mypy, not just through Makefile
 
@@ -149,7 +149,7 @@ lint-strict:
 	@echo "Running flake8..."
 	uv run flake8 .
 	@echo "Running mypy --strict..." 
-	uv run mypy . --strict
+	uv run mypy --strict .
 
 .PHONY: install run debug test test-retrieval clean fclean re \
 	lint lint-strict download-vllm download-model download-data

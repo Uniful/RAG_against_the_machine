@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from tqdm import tqdm
 
+from src.chunker import MAX_CHUNK_SIZE
 from src.indexer import build_index, CORPUS_DIR
 from src.models import (
     Chunk,
@@ -25,16 +26,27 @@ from src.generator import Generator, reconstruct_chunks
 class CLI:
     """
     Index, search, answer and evaluate the vLLM corpus.
+    Expose indexing, retrieval, generation, and evaluation commands.
+    Each public method is accessible through Python Fire. Commands
+    write results to disk or print evaluation metrics and report errors
+    with a nonzero exit status.
     """
     def index(
         self,
-        max_chunk_size: int = 2000,
+        max_chunk_size: int = MAX_CHUNK_SIZE,
         corpus_dir: str = "data/raw/vllm-0.10.1",
         output_dir: str = "data/processed",
     ) -> None:
         """
         Build and persist the corpus index.
-        uv run python -m src index --max_chunk_size 1500
+        uv run python -m src index --max_chunk_size 2000
+        Args:
+            max_chunk_size: Maximum number of characters per chunk.
+            corpus_dir: Root directory of the source corpus.
+            output_dir: Directory for the BM25 index and chunk metadata.
+
+        Raises:
+            SystemExit: If indexing fails with a handled error.
         """
         try:
             build_index(
@@ -44,7 +56,7 @@ class CLI:
             )
         # from None suppresses the original exception traceback
         except (OSError, ValueError, TypeError) as error:
-            print(f"Indexing error: {error}")
+            print(f"Indexing error: {error}", file=sys.stderr)
             raise SystemExit(1) from None  # ends with unsuccesfull exit status
 
     def search(
@@ -57,14 +69,24 @@ class CLI:
         """
         Retrieve the top-k relevant sources for 1 question.
         uv run python -m src search "How to configure the OpenAI server?" --k 5
+        Print the retrieved source paths and character spans.
+        Args:
+            query: Question or search query.
+            k: Number of chunks to retrieve.
+            index_dir: Directory containing the persisted index and chunks.
+            output_path: Destination JSON file for the search results.
+
+        Raises:
+            SystemExit: If retrieval or output persistence fails with a
+                handled error.
         """
         try:
-            retriever = Retriever(Path(index_dir))
-            question = UnansweredQuestion(question=query)  # id generation
+            retriever: Retriever = Retriever(Path(index_dir))
+            question: UnansweredQuestion = UnansweredQuestion(question=query)
             # result for 1 question:
-            result = retriever.retrieve_question(question, k)
+            result = retriever.retrieve_question(question, k)  # MinSearchRslts
             # complete search output, for one or more questions:
-            output = StudentSearchResults(
+            output: StudentSearchResults = StudentSearchResults(
                 search_results=[result],
                 k=k,
             )
@@ -103,17 +125,28 @@ class CLI:
             --dataset_path data/data7s/Unanswered?s/dataset_docs_public.json \
             --k 5 \
             --save_directory data/output/search_results/UnansweredQuestions
+
+        Load the index once and save results using the input filename.
+        Args:
+            dataset_path: Path to the input question dataset JSON file.
+            save_directory: Directory for the generated search results.
+            k: Number of chunks to retrieve per question.
+            index_dir: Directory containing the persisted index and chunks.
+
+        Raises:
+            SystemExit: If dataset loading, retrieval, or saving fails
+                with a handled error.
         """
         try:
-            path = Path(dataset_path)
-            dataset = RagDataset.model_validate_json(
+            path: Path = Path(dataset_path)
+            dataset: RagDataset = RagDataset.model_validate_json(
                 path.read_text(encoding="utf-8")
             )
             if not dataset.rag_questions:
                 raise ValueError("Dataset contains no questions")
 
             # bm25_index, chunks
-            retriever = Retriever(Path(index_dir))
+            retriever: Retriever = Retriever(Path(index_dir))
 
             search_results: list[MinimalSearchResults] = []
 
@@ -123,20 +156,20 @@ class CLI:
                 desc="Searching dataset",
                 unit="question",
             ):
-                result = retriever.retrieve_question(question, k)
+                result = retriever.retrieve_question(question, k)  # minSrchRes
                 search_results.append(result)
 
-            output = StudentSearchResults(
+            output: StudentSearchResults = StudentSearchResults(
                 search_results=search_results,
                 k=k,
             )
 
             # "data/output/search_results/UnansweredQuestions"
-            directory = Path(save_directory)
+            directory: Path = Path(save_directory)
             directory.mkdir(parents=True, exist_ok=True)
             # directory + dataset_docs_public.json (a file name from
             # "data/datasets/UnansweredQuestions/dataset_docs_public.json")
-            output_path = directory / path.name
+            output_path: Path = directory / path.name
 
             output_path.write_text(
                 output.model_dump_json(indent=4),
@@ -147,7 +180,7 @@ class CLI:
 
         except (OSError, ValueError, TypeError) as error:
             print(f"Search dataset error: {error}", file=sys.stderr)
-            sys.exit(1)
+            raise SystemExit(1) from None
 
     def answer(
         self,
@@ -159,17 +192,28 @@ class CLI:
         """
         Answer a single question using retrieved context.
         uv run python -m src answer "How to load a LoRA adapter?" --k 5
+        Print the question, generated answer, and output path.
+
+        Args:
+            query: Question to answer.
+            k: Number of chunks to retrieve before prompt construction.
+            index_dir: Directory containing the persisted index and chunks.
+            output_path: Destination JSON file for the answer and sources.
+
+        Raises:
+            SystemExit: If retrieval, generation, or saving fails with a
+                handled error.
         """
         try:
-            retriever = Retriever(Path(index_dir))
-            question = UnansweredQuestion(question=query)
+            retriever: Retriever = Retriever(Path(index_dir))
+            question: UnansweredQuestion = UnansweredQuestion(question=query)
 
             # all relevant chunks from search for qwen:
             chunks: list[Chunk] = retriever.search(
                 question.question, k
             )
 
-            generator = Generator()
+            generator: Generator = Generator()
             prompt: str = generator.build_prompt(
                 question.question, chunks
             )
@@ -184,7 +228,7 @@ class CLI:
                 for chunk in chunks
             ]
 
-            result = MinimalAnswer(
+            result: MinimalAnswer = MinimalAnswer(
                 question_id=question.question_id,
                 question=question.question,
                 retrieved_sources=sources,
@@ -196,7 +240,7 @@ class CLI:
                 k=k,
             )
 
-            path = Path(output_path)
+            path: Path = Path(output_path)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(
                 output.model_dump_json(indent=4),
@@ -209,7 +253,7 @@ class CLI:
 
         except (OSError, ValueError, TypeError, RuntimeError) as error:
             print(f"Answer error: {error}", file=sys.stderr)
-            sys.exit(1)
+            raise SystemExit(1) from None
 
     def answer_dataset(
         self,
@@ -227,9 +271,20 @@ class CLI:
           list[MinimalAnswer]
           model: StudentSearchResultsAndAnswer
         data/output/search_results_&_answer/Unanswered?s/data7_docs_public.json
+        Reconstruct source chunks from the corpus, reuse one generator,
+        and save answers using the input search results filename.
+
+        Args:
+            student_search_results_path: Path to the saved retrieval JSON.
+            save_directory: Directory for the generated answer results.
+            corpus_dir: Root directory of the original source corpus.
+
+        Raises:
+            SystemExit: If loading, reconstruction, generation, or saving
+                fails with a handled error.
         """
         try:
-            path = Path(student_search_results_path)
+            path: Path = Path(student_search_results_path)
             student_results = StudentSearchResults.model_validate_json(
                 path.read_text(encoding="utf-8")
             )
@@ -238,7 +293,7 @@ class CLI:
             if student_results.k <= 0:
                 raise ValueError("Invalid k value")
 
-            generator = Generator()  # init just once, outside the loop
+            generator: Generator = Generator()  # init just once, out of loop
             answers: list[MinimalAnswer] = []
 
             for result in tqdm(
@@ -269,10 +324,10 @@ class CLI:
                 k=student_results.k,
             )
 
-            directory = Path(save_directory)
+            directory: Path = Path(save_directory)
             directory.mkdir(parents=True, exist_ok=True)
 
-            output_path = directory / path.name
+            output_path: Path = directory / path.name
             output_path.write_text(
                 output.model_dump_json(indent=4),
                 encoding="utf-8",
@@ -285,7 +340,7 @@ class CLI:
 
         except (OSError, ValueError, TypeError, RuntimeError) as error:
             print(f"Answer dataset error: {error}", file=sys.stderr)
-            sys.exit(1)
+            raise SystemExit(1) from None
 
     def evaluate(
         self,
@@ -309,6 +364,16 @@ class CLI:
         data/output/search_results/Unanswered?s/dataset_docs_public.json \
         --dataset_path \
         data/datasets/AnsweredQuestions/dataset_docs_public.json
+
+        Print recall metrics and optionally analyze retrieval failures.
+        Args:
+            student_search_results_path: Path to the saved retrieval JSON.
+            dataset_path: Path to the answered ground-truth dataset JSON.
+            verbose: Whether to print detailed retrieval failure analysis.
+
+        Raises:
+            SystemExit: If loading or evaluation fails with a handled error.
+
         """
         try:
             student_results = StudentSearchResults.model_validate_json(
@@ -317,7 +382,7 @@ class CLI:
                 )
             )
 
-            dataset = RagDataset.model_validate_json(
+            dataset: RagDataset = RagDataset.model_validate_json(
                 Path(dataset_path).read_text(encoding="utf-8")
             )
 
