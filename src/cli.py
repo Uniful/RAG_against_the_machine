@@ -19,7 +19,7 @@ from src.models import (
 )
 from src.retriever import Retriever
 from src.evaluator import eval_dataset, analyze_failures
-from src.generator import Generator
+from src.generator import Generator, reconstruct_chunks
 
 
 class CLI:
@@ -31,7 +31,10 @@ class CLI:
         corpus_dir: str = "data/raw/vllm-0.10.1",
         output_dir: str = "data/processed",
     ) -> None:
-        """Build and persist the corpus index."""
+        """
+        Build and persist the corpus index.
+        uv run python -m src index --max_chunk_size 1500
+        """
         try:
             build_index(
                 max_chunk_size=max_chunk_size,
@@ -50,7 +53,10 @@ class CLI:
         index_dir: str = "data/processed",
         output_path: str = "data/output/search.json",
     ) -> None:
-        """Retrieve the top-k relevant sources for 1 question."""
+        """
+        Retrieve the top-k relevant sources for 1 question.
+        uv run python -m src search "How to configure the OpenAI server?" --k 5
+        """
         try:
             retriever = Retriever(Path(index_dir))
             question = UnansweredQuestion(question=query)  # id generation
@@ -146,10 +152,13 @@ class CLI:
         self,
         query: str,
         k: int = 5,
-        index_dir: str = "data/processed",
+        index_dir: str = "data/processed",  # bm25
         output_path: str = "data/output/answer.json",
     ) -> None:
-        """Answer a single question using retrieved context."""
+        """
+        Answer a single question using retrieved context.
+        uv run python -m src answer "How to load a LoRA adapter?" --k 5
+        """
         try:
             retriever = Retriever(Path(index_dir))
             question = UnansweredQuestion(question=query)
@@ -206,9 +215,74 @@ class CLI:
         student_search_results_path: str,
         save_directory: str,
     ) -> None:
-        """Generate answers for a dataset of search results."""
-        print(f"Search results: {student_search_results_path}")
-        print(f"Output directory: {save_directory}")
+        """
+        Generate answers for previously retrieved questions.
+        input:
+          data/output/search_results/Unanswered?s/dataset_docs_public.json
+          list[MinimalSearchResults]
+              [?_id, ?, retrieved_sources[MinimalSource]]
+        output:
+          list[MinimalAnswer]
+          model: StudentSearchResultsAndAnswer
+        data/output/search_results_&_answer/Unanswered?s/data7_docs_public.json
+        """
+        try:
+            path = Path(student_search_results_path)
+            student_results = StudentSearchResults.model_validate_json(
+                path.read_text(encoding="utf-8")
+            )
+            if not student_results.search_results:  # MinimalSearchResult
+                raise ValueError("No search results available")
+            if student_results.k <= 0:
+                raise ValueError("Invalid k value")
+
+            generator = Generator()  # init just once, outside the loop
+            answers: list[MinimalAnswer] = []
+
+            for result in tqdm(
+                student_results.search_results,  # ?_id, ?, sources
+                desc="Generating answers",
+                unit="question",
+            ):
+                chunks: list[Chunk] = reconstruct_chunks(
+                    result.retrieved_sources
+                )
+                prompt: str = generator.build_prompt(
+                    result.question, chunks
+                )
+                answer: str = generator.generate(prompt)
+
+                answers.append(
+                    MinimalAnswer(
+                        question_id=result.question_id,
+                        question=result.question,
+                        retrieved_sources=result.retrieved_sources,
+                        answer=answer,
+                    )
+                )
+
+            output = StudentSearchResultsAndAnswer(
+                search_results=answers,
+                k=student_results.k,
+            )
+
+            directory = Path(save_directory)
+            directory.mkdir(parents=True, exist_ok=True)
+
+            output_path = directory / path.name
+            output_path.write_text(
+                output.model_dump_json(indent=4),
+                encoding="utf-8",
+            )
+
+            print(
+                "Saved student_search_results_and_answer "
+                f"to {output_path}"
+            )
+
+        except (OSError, ValueError, TypeError, RuntimeError) as error:
+            print(f"Answer dataset error: {error}", file=sys.stderr)
+            sys.exit(1)
 
     def evaluate(
         self,

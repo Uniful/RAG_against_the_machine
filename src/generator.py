@@ -11,11 +11,39 @@
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from transformers import BatchEncoding
-from typing import cast
 
-from src.models import Chunk
+from typing import cast
+from pathlib import Path
+
+from src.models import Chunk, MinimalSource
 
 Q_MODEL = "Qwen/Qwen3-0.6B"
+
+
+# outside of Generator class, cos no need for
+# self.model, self.tokenizer or self.device
+# It is an independent operation
+# that we can also test without loading Qwen.
+def reconstruct_chunks(sources: list[MinimalSource]) -> list[Chunk]:
+    """
+    Reconstruct chunks from saved source locations.
+    """
+    chunks: list[Chunk] = []
+    for source in sources:
+        path = Path(source.file_path)
+        text: str = path.read_text(encoding="utf-8")  # same encoding!
+        start: int = source.first_character_index
+        end: int = source.last_character_index
+        if not 0 <= start < end <= len(text):
+            raise ValueError(f"Invalid source span in {path}")
+        chunk = Chunk(
+            file_path=source.file_path,
+            first_character_index=start,
+            last_character_index=end,
+            text=text[start:end],
+        )
+        chunks.append(chunk)
+    return chunks
 
 
 class Generator:
@@ -78,7 +106,6 @@ class Generator:
             f"Context:\n{context}\n\n"
             f"Question: {question}"
         )
-
         return prompt
 
     def generate(self, prompt: str) -> str:

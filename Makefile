@@ -16,7 +16,7 @@ MODEL_ID := Qwen/Qwen3-0.6B
 # ARGS = index --max_chunk_size 1500
 
 # Single search
-ARGS = search "How to configure the OpenAI server?" --k 5
+# ARGS = search "How to configure the OpenAI server?" --k 5
 
 # Search code dataset
 # ARGS = search_dataset \
@@ -25,7 +25,7 @@ ARGS = search "How to configure the OpenAI server?" --k 5
 	--save_directory data/output/search_results/UnansweredQuestions
 
 # Search documentation dataset
-# ARGS = search_dataset \
+ARGS = search_dataset \
 	--dataset_path data/datasets/UnansweredQuestions/dataset_docs_public.json \
 	--k 5 \
 	--save_directory data/output/search_results/UnansweredQuestions
@@ -130,6 +130,7 @@ fclean: clean
 	rm -rf data/output/search_results
 	rm -rf data/output/search_results_and_answer
 	rm -f data/output/search.json
+	rm -f data/output/answer.json
 	rm -rf .venv
 
 re: fclean
