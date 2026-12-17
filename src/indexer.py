@@ -127,6 +127,7 @@ def collect_chunks(
 def save_index(
     chunks: list[Chunk],
     output_dir: Path,
+    corpus_dir: Path = CORPUS_DIR,
 ) -> None:
     """
     Tokenize chunks
@@ -139,6 +140,7 @@ def save_index(
     Args:
         chunks: Source chunks to index.
         output_dir: Directory for bm25_index and chunks.json.
+        corpus_dir: Root directory of the source corpus.
 
     Raises:
         ValueError: If no chunks or searchable tokens are available.
@@ -151,7 +153,9 @@ def save_index(
     # # "load_model" -> ["load_model", "load", "model"]
     tokenized_chunks: list[list[str]] = [
         # tokenize filename and text attribute of Chunk object
-        tokenize(Path(chunk.file_path).stem + " " + chunk.text)
+        tokenize(
+            Path(chunk.file_path).relative_to(corpus_dir).as_posix()
+            + " " + chunk.text)
         for chunk in tqdm(
             chunks,
             desc="Tokenizing chunks",
@@ -239,7 +243,7 @@ def build_index(
 
     print(f"Generated {len(chunks)} chunks")
 
-    save_index(chunks, output_dir)
+    save_index(chunks, output_dir, corpus_dir)
 
     elapsed: float = perf_counter() - start_time
 

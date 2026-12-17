@@ -96,7 +96,7 @@ def test_collect_empty_files_list() -> None:
 def test_save_index(corpus: Path, tmp_path: Path) -> None:
     chunks = collect_chunks(discover_files(corpus))
     output = tmp_path / "processed"
-    save_index(chunks, output)
+    save_index(chunks, output, corpus)
     assert (output / "bm25_index").is_dir()
     assert (output / "chunks.json").is_file()
     saved = json.loads(
@@ -109,7 +109,7 @@ def test_save_index(corpus: Path, tmp_path: Path) -> None:
 def test_saved_index_retrieval(corpus: Path, tmp_path: Path) -> None:
     chunks = collect_chunks(discover_files(corpus))
     output = tmp_path / "processed"
-    save_index(chunks, output)
+    save_index(chunks, output, corpus)
     retriever = bm25s.BM25.load(str(output / "bm25_index"))
     results, scores = retriever.retrieve([tokenize("adapter")], k=1)
     saved = json.loads(
@@ -128,14 +128,15 @@ def test_save_empty_index(tmp_path: Path) -> None:
 
 def test_save_index_without_tokens(tmp_path: Path) -> None:
     chunk = Chunk(
-        file_path="!!!.txt",
+        file_path=(tmp_path / "!!!").as_posix(),
         first_character_index=0,
         last_character_index=3,
         text="!!!",
     )
-
     with pytest.raises(ValueError, match="No searchable tokens"):
-        save_index([chunk], tmp_path)
+        save_index(chunks=[chunk],
+                   output_dir=tmp_path / "processed",
+                   corpus_dir=tmp_path)
 
 
 def test_build_index(corpus: Path, tmp_path: Path) -> None:

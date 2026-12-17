@@ -8,7 +8,7 @@ from pathlib import Path
 from src.models import Chunk
 
 MAX_CHUNK_SIZE: int = 2000
-DEFAULT_OVERLAP: int = 200
+DEFAULT_OVERLAP: int = 500
 
 
 def get_line_offsets(text: str) -> list[int]:
@@ -66,7 +66,7 @@ def split_span(
         raise ValueError("Invalid character span")
 
     # limits the overlap to at most 10% of the chunk size
-    overlap = min(overlap, max_chunk_size // 10)
+    overlap = min(overlap, max_chunk_size // 4)
     chunks: list[Chunk] = []
 
     while start < end:

@@ -71,7 +71,7 @@ def test_split_span_overlap() -> None:
             previous.last_character_index
             - current.first_character_index
         )
-        assert overlap == 200
+        assert overlap == 500
 
 
 def test_split_span_custom_size() -> None:

@@ -13,7 +13,7 @@ MODEL_ID := Qwen/Qwen3-0.6B
 # ARGS = --help
 
 # Indexing
-ARGS = index --max_chunk_size 1000
+ARGS = index --max_chunk_size 2000
 
 # Single search
 # ARGS = search "How to configure the OpenAI server?" --k 5
