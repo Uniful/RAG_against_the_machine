@@ -26,7 +26,7 @@ from src.indexer import CORPUS_DIR
 from src.chunker import MAX_CHUNK_SIZE
 
 Q_MODEL: str = "Qwen/Qwen3-0.6B"
-MAX_INPUT_TOKENS: int = 4096  # max tokens allowed in the prompt
+MAX_INPUT_TOKENS: int = 1500  # max tokens allowed in the prompt
 MAX_NEW_TOKENS: int = 128  # max tokens Qwen is allowed to generate
 
 
@@ -216,8 +216,7 @@ class Generator:
             context: str = "\n\n".join(context_parts)
 
             prompt: str = (
-                "You are an assistant answering questions about vLLM.\n"
-                "Answer the question using the provided context.\n"
+                "Answer the question about vLLM using the provided context.\n"
                 "Be concise and accurate.\n"
                 "If the context does not contain enough information, "
                 "say that you do not know.\n\n"

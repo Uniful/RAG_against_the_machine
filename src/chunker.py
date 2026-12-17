@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from src.models import Chunk
 
-MAX_CHUNK_SIZE: int = 2000
+MAX_CHUNK_SIZE: int = 1000
 DEFAULT_OVERLAP: int = 200
 
 

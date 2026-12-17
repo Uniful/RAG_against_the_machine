@@ -13,7 +13,7 @@ MODEL_ID := Qwen/Qwen3-0.6B
 # ARGS = --help
 
 # Indexing
-ARGS = index --max_chunk_size 2000
+ARGS = index --max_chunk_size 1000
 
 # Single search
 # ARGS = search "How to configure the OpenAI server?" --k 5
@@ -41,7 +41,7 @@ ARGS = index --max_chunk_size 2000
 	--dataset_path data/datasets/AnsweredQuestions/dataset_docs_public.json
 
 # Single answer
-# ARGS = answer "How to load a LoRA adapter?" --k 5
+# ARGS = answer "What hardware platforms does vLLM support?" --k 5
 
 # Answer code dataset
 # ARGS = answer_dataset \

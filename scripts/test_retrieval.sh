@@ -6,7 +6,7 @@
 # stop if a command fails
 set -e
 
-CHUNK_SIZE=1500
+CHUNK_SIZE=1000
 K=5
 
 UNANSWERED="data/datasets/UnansweredQuestions"
